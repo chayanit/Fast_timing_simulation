@@ -1,0 +1,22 @@
+/vis/scene/create
+/vis/open OGL 800x600-0+0
+/vis/viewer/set/background white
+/vis/drawVolume
+
+/vis/geometry/set/colour ScintillatorLogical 0 0.1 0.7 0.1 0.5
+/vis/geometry/set/colour ConeCavityLV       0 0.9 0.9 0.2 0.5
+/vis/geometry/set/colour SiPMLV             0 0.2 0.2 0.8 0.7
+
+/vis/scene/add/trajectories smooth
+/vis/scene/add/hits
+
+/vis/filtering/trajectories/create/particleFilter
+/vis/filtering/trajectories/particleFilter-0/add mu+
+/vis/filtering/trajectories/particleFilter-0/add e-
+/vis/filtering/trajectories/particleFilter-0/add e+
+
+/vis/scene/endOfEventAction accumulate
+
+/vis/viewer/set/viewpointThetaPhi 70 20
+/vis/viewer/refresh
+

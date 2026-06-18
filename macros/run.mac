@@ -1,0 +1,4 @@
+/sipm/gun/impactX 0 mm
+/sipm/gun/impactY 0 mm
+/run/initialize
+/run/beamOn 100

@@ -1,0 +1,10 @@
+# ============================================================
+#  Single cell for debugging / quick tests
+#  1 plane × 1 cell (0 rings)
+# ============================================================
+
+/sipm/det/numPlanes    1
+/sipm/det/numRings     0
+/sipm/det/planeSpacing 50 mm
+/sipm/det/hexThickness 10 mm
+/sipm/det/planeType    0 EJ200

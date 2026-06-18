@@ -1,0 +1,15 @@
+# ============================================================
+#  Full SND@HL-LHC timing plane approximation
+#  4 planes × 271 cells (9 rings ≈ 304 cells)
+#  All EJ-204 for best timing
+#  WARNING: Very slow with optical photons!
+# ============================================================
+
+/sipm/det/numPlanes    4
+/sipm/det/numRings     9
+/sipm/det/planeSpacing 50 mm
+/sipm/det/hexThickness 10 mm
+/sipm/det/planeType    0 EJ204
+/sipm/det/planeType    1 EJ204
+/sipm/det/planeType    2 EJ204
+/sipm/det/planeType    3 EJ204

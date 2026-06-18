@@ -1,0 +1,13 @@
+# ============================================================
+#  Thick scintillator study (20 mm tiles)
+#  For comparing timing resolution vs Figure 32
+#  3 planes × 7 cells
+# ============================================================
+
+/sipm/det/numPlanes    3
+/sipm/det/numRings     1
+/sipm/det/planeSpacing 60 mm
+/sipm/det/hexThickness 20 mm
+/sipm/det/planeType    0 EJ204
+/sipm/det/planeType    1 EJ204
+/sipm/det/planeType    2 EJ204

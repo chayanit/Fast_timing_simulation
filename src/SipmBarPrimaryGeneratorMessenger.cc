@@ -1,0 +1,96 @@
+#include "SipmBarPrimaryGeneratorMessenger.hh"
+#include "SipmBarPrimaryGeneratorAction.hh"
+
+#include <G4SystemOfUnits.hh>
+#include <G4UIcmdWithADoubleAndUnit.hh>
+#include <G4UIcmdWithAnInteger.hh>
+#include <G4UIcmdWithAString.hh>
+#include <G4UIdirectory.hh>
+
+SipmBarPrimaryGeneratorMessenger::SipmBarPrimaryGeneratorMessenger(
+  SipmBarPrimaryGeneratorAction* action)
+  : G4UImessenger(), fAction(action)
+{
+  fDirectory = new G4UIdirectory("/sipm/gun/");
+  fDirectory->SetGuidance("Control primary gun parameters for the SiPM bar.");
+
+  fImpactXCmd = new G4UIcmdWithADoubleAndUnit("/sipm/gun/impactX", this);
+  fImpactXCmd->SetGuidance("Set the muon impact X position (used in fixed mode).");
+  fImpactXCmd->SetParameterName("x", false);
+  fImpactXCmd->SetDefaultUnit("mm");
+  fImpactXCmd->AvailableForStates(G4State_Idle);
+
+  fImpactYCmd = new G4UIcmdWithADoubleAndUnit("/sipm/gun/impactY", this);
+  fImpactYCmd->SetGuidance("Set the muon impact Y position (used in fixed mode).");
+  fImpactYCmd->SetParameterName("y", false);
+  fImpactYCmd->SetDefaultUnit("mm");
+  fImpactYCmd->AvailableForStates(G4State_Idle);
+
+  fModeCmd = new G4UIcmdWithAString("/sipm/gun/mode", this);
+  fModeCmd->SetGuidance("Choose impact-point mode: fixed | random | grid");
+  fModeCmd->SetGuidance("  fixed  : use /sipm/gun/impactX, /sipm/gun/impactY");
+  fModeCmd->SetGuidance("  random : sample uniformly inside the central hex cell");
+  fModeCmd->SetGuidance("  grid   : scan grid cells, fEventsPerCell each");
+  fModeCmd->SetParameterName("mode", false);
+  fModeCmd->SetCandidates("fixed random grid");
+  fModeCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
+  fScopeCmd = new G4UIcmdWithAString("/sipm/gun/scope", this);
+  fScopeCmd->SetGuidance("Grid scan scope: single | all");
+  fScopeCmd->SetGuidance("  single : only the central hexagonal cell (default)");
+  fScopeCmd->SetGuidance("  all    : every hexagon in the honeycomb (multi-cell)");
+  fScopeCmd->SetParameterName("scope", false);
+  fScopeCmd->SetCandidates("single all");
+  fScopeCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
+  fEventsPerCellCmd = new G4UIcmdWithAnInteger("/sipm/gun/eventsPerCell", this);
+  fEventsPerCellCmd->SetGuidance("Events per grid cell in grid mode.");
+  fEventsPerCellCmd->SetParameterName("n", false);
+  fEventsPerCellCmd->SetRange("n>=1");
+  fEventsPerCellCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
+  fGridStepCmd = new G4UIcmdWithADoubleAndUnit("/sipm/gun/gridStep", this);
+  fGridStepCmd->SetGuidance("Grid step size in grid mode.");
+  fGridStepCmd->SetParameterName("s", false);
+  fGridStepCmd->SetDefaultUnit("mm");
+  fGridStepCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+}
+
+SipmBarPrimaryGeneratorMessenger::~SipmBarPrimaryGeneratorMessenger()
+{
+  delete fImpactXCmd;
+  delete fImpactYCmd;
+  delete fModeCmd;
+  delete fScopeCmd;
+  delete fEventsPerCellCmd;
+  delete fGridStepCmd;
+  delete fDirectory;
+}
+
+void SipmBarPrimaryGeneratorMessenger::SetNewValue(G4UIcommand* command,
+                                                    G4String value)
+{
+  if (command == fImpactXCmd) {
+    fAction->SetImpactPoint(fImpactXCmd->GetNewDoubleValue(value),
+                            fAction->GetImpactPoint().y());
+  }
+  else if (command == fImpactYCmd) {
+    fAction->SetImpactPoint(fAction->GetImpactPoint().x(),
+                            fImpactYCmd->GetNewDoubleValue(value));
+  }
+  else if (command == fModeCmd) {
+    if (value == "fixed")       fAction->SetMode(SipmBarPrimaryGeneratorAction::kFixed);
+    else if (value == "random") fAction->SetMode(SipmBarPrimaryGeneratorAction::kRandom);
+    else if (value == "grid")   fAction->SetMode(SipmBarPrimaryGeneratorAction::kGrid);
+  }
+  else if (command == fScopeCmd) {
+    if (value == "single")   fAction->SetGridScope(SipmBarPrimaryGeneratorAction::kSingleCell);
+    else if (value == "all") fAction->SetGridScope(SipmBarPrimaryGeneratorAction::kAllCells);
+  }
+  else if (command == fEventsPerCellCmd) {
+    fAction->SetEventsPerCell(fEventsPerCellCmd->GetNewIntValue(value));
+  }
+  else if (command == fGridStepCmd) {
+    fAction->SetGridStep(fGridStepCmd->GetNewDoubleValue(value));
+  }
+}

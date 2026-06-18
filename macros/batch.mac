@@ -1,0 +1,16 @@
+# ============================================================
+#  GRID MODE — scan a SINGLE central cell (default behavior)
+#  Position-dependency study on one hexagon
+# ============================================================
+# Usage: ./SipmScint macros/batch_grid_single.mac
+
+/control/execute macros/config_single.mac
+/run/initialize
+
+/sipm/gun/mode grid
+/sipm/gun/scope single
+/sipm/gun/gridStep 5 mm
+/sipm/gun/eventsPerCell 1
+
+# 23 grid points × 1000 events = 23000 events
+/run/beamOn 23

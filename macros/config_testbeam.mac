@@ -1,0 +1,15 @@
+# ============================================================
+#  Test beam configuration (October 2024)
+#  3 planes × 7 hexagonal cells (1 ring)
+#  P1, P2 = EJ-200;  P3 = EJ-204
+# ============================================================
+
+# These must be set BEFORE /run/initialize
+
+/sipm/det/numPlanes    3
+/sipm/det/numRings     1
+/sipm/det/planeSpacing 50 mm
+/sipm/det/hexThickness 10 mm
+/sipm/det/planeType    0 EJ200
+/sipm/det/planeType    1 EJ200
+/sipm/det/planeType    2 EJ204
