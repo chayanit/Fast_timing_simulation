@@ -28,7 +28,5 @@ void SipmBarActionInitialization::Build() const
   auto* eventAction = new SipmBarEventAction(generator, fDetector->GetSipmCount());
   SetUserAction(eventAction);
 
-  // Stepping action — counts optical-photon reflections so the SD can
-  // To distinguish direct vs reflected photons.
   SetUserAction(new SipmBarSteppingAction());
 }

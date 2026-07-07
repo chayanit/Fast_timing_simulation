@@ -11,6 +11,8 @@
 #include <G4SystemOfUnits.hh>
 #include <G4RunManager.hh>
 
+#include "SipmBarProgress.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -35,6 +37,9 @@ void SipmBarEventAction::BeginOfEventAction(const G4Event*)
 
 void SipmBarEventAction::EndOfEventAction(const G4Event* event)
 {
+  // Advance the progress bar once per event
+  SipmProgress::Tick();
+
   if (fSipmHCID < 0) return;
 
   auto* hce = event->GetHCofThisEvent();
@@ -56,6 +61,10 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
   std::vector<G4int>    maxReflections(fSipmCount, 0);
   std::vector<G4double> firstDirectTimes(fSipmCount, kNaN);
   std::vector<G4double> firstReflectedTimes(fSipmCount, kNaN);
+  std::vector<G4double> meanScatters(fSipmCount, kNaN);
+  std::vector<G4int>    maxScatters(fSipmCount, 0);
+  std::vector<G4int>    directScattered(fSipmCount, 0);
+  std::vector<G4int>    reflectedScattered(fSipmCount, 0);
   G4int    totalPhotons    = 0;
   G4int    totalDirect     = 0;
   G4int    totalReflected  = 0;
@@ -106,12 +115,16 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
     directPhotons[id]    = hit->GetDirectPhotonCount();
     reflectedPhotons[id] = hit->GetReflectedPhotonCount();
     maxReflections[id]   = hit->GetMaxReflections();
+    maxScatters[id]        = hit->GetMaxScatters();
+    directScattered[id]    = hit->GetDirectScatteredCount();
+    reflectedScattered[id] = hit->GetReflectedScatteredCount();
 
     if (n > 0) {
       firstTimes[id]      = hit->GetFirstHitTime() / CLHEP::ns;
       meanWavelengths[id] = hit->GetMeanWavelength() / static_cast<G4double>(n);
       meanPDEs[id]        = hit->GetMeanPDE()        / static_cast<G4double>(n);
       meanReflections[id] = hit->GetMeanReflections();
+      meanScatters[id]    = hit->GetMeanScatters();
 
       if (hit->GetDirectPhotonCount() > 0)
         firstDirectTimes[id] = hit->GetFirstDirectTime() / CLHEP::ns;
@@ -180,6 +193,15 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
     analysis->FillNtupleDColumn(col++, firstDirectTimes[i]);
   for (G4int i = 0; i < fSipmCount; ++i)
     analysis->FillNtupleDColumn(col++, firstReflectedTimes[i]);
+
+  for (G4int i = 0; i < fSipmCount; ++i)
+    analysis->FillNtupleDColumn(col++, meanScatters[i]);
+  for (G4int i = 0; i < fSipmCount; ++i)
+    analysis->FillNtupleIColumn(col++, maxScatters[i]);
+  for (G4int i = 0; i < fSipmCount; ++i)
+    analysis->FillNtupleIColumn(col++, directScattered[i]);
+  for (G4int i = 0; i < fSipmCount; ++i)
+    analysis->FillNtupleIColumn(col++, reflectedScattered[i]);
 
   analysis->AddNtupleRow();
 }

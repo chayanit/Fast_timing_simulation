@@ -9,12 +9,14 @@
 class SipmBarSiPMHit : public G4VHit
 {
 public:
-  // One detected photon: global arrival time, local (flight) time, and the
-  // total path length it travelled to reach this SiPM.
+  // One detected photon: global arrival time, local (flight) time, the total
+  // path length it travelled to reach this SiPM, and the number of bulk
+  // (Rayleigh) scatters it underwent on the way.
   struct PhotonRec {
-    G4double global = 0.;   // arrival time on the shared event clock
-    G4double local  = 0.;   // time since the photon's own production
-    G4double path   = 0.;   // track length travelled (production -> SiPM)
+    G4double global   = 0.;   // arrival time on the shared event clock
+    G4double local    = 0.;   // time since the photon's own production
+    G4double path     = 0.;   // track length travelled (production -> SiPM)
+    G4int    scatters = 0;    // # of bulk (Rayleigh) scatters before detection
   };
 
   SipmBarSiPMHit();
@@ -27,11 +29,13 @@ public:
   G4int GetId() const   { return fId; }
 
   // Record one detected (post-PDE) photon.
-  //   globalT  = global arrival time (ranking key for "first").
-  //   localT   = local time = time since the photon's own production.
-  //   pathLen  = total track length travelled to reach the SiPM.
+  //   globalT      = global arrival time (ranking key for "first").
+  //   localT       = local time = time since the photon's own production.
+  //   pathLen      = total track length travelled to reach the SiPM.
+  //   nReflections = # optical-boundary reflections (0 => "direct").
+  //   nScatters    = # bulk (Rayleigh) scatters (orthogonal to reflections).
   void AddPhoton(G4double globalT, G4double localT, G4double pathLen,
-                 G4double gain, G4int nReflections,
+                 G4double gain, G4int nReflections, G4int nScatters,
                  G4double wavelength_nm, G4double pde);
 
   G4double GetMeanWavelength() const
@@ -52,20 +56,19 @@ public:
   G4int    GetMaxReflections() const { return fMaxReflections; }
   G4int    GetSumReflections() const { return fSumReflections; }
 
-  // LOCAL (flight) time of the earliest-ARRIVING photon in each pool. The
-  // photon is selected by global arrival time (first to reach the SiPM), but
-  // the value returned is that photon's own time-of-flight. 1e30 if none.
+  G4double GetMeanScatters() const
+  { return (fPhotonCount > 0)
+         ? static_cast<G4double>(fSumScatters) / fPhotonCount : 0.; }
+  G4int    GetMaxScatters()            const { return fMaxScatters; }
+  G4int    GetSumScatters()            const { return fSumScatters; }
+  G4int    GetDirectScatteredCount()    const { return fDirectScattered; }
+  G4int    GetReflectedScatteredCount() const { return fReflectedScattered; }
+
   G4double GetFirstDirectTime()    const { return fFirstDirectLocal; }
   G4double GetFirstReflectedTime() const { return fFirstReflectedLocal; }
 
-  // All detected photon GLOBAL arrival times, sorted (feeds photonTimes_ns).
   std::vector<G4double> GetSortedAllTimes() const;
 
-  // ---- First-N BY ARRIVAL (global): global / local / path --------------
-  // First N photons to ARRIVE in the chosen pool (any / direct / reflected),
-  // returning -- for the SAME photons, in arrival order -- their global
-  // arrival times, local (flight) times, or path lengths. Index k is the
-  // k-th-arriving photon across all three views.
   std::vector<G4double> GetFirstNGlobal(G4int N) const;
   std::vector<G4double> GetFirstNLocal (G4int N) const;
   std::vector<G4double> GetFirstNPath  (G4int N) const;
@@ -96,15 +99,17 @@ private:
 
   G4int    fSumReflections     = 0;
   G4int    fMaxReflections     = 0;
-  // For each pool: fFirst*Global = earliest GLOBAL arrival time seen so far
-  // (used only to pick the first-arriving photon); fFirst*Local = that
-  // photon's LOCAL (flight) time, which is what GetFirst*Time() reports.
+
+  G4int    fSumScatters        = 0;
+  G4int    fMaxScatters        = 0;
+  G4int    fDirectScattered    = 0;   
+  G4int    fReflectedScattered = 0;  
+
   G4double fFirstDirectGlobal    = 1e30;
   G4double fFirstDirectLocal     = 1e30;
   G4double fFirstReflectedGlobal = 1e30;
   G4double fFirstReflectedLocal  = 1e30;
 
-  // Per-photon records, split by type. Cleared by Reset().
   std::vector<PhotonRec> fDirectTR;
   std::vector<PhotonRec> fReflectedTR;
 };

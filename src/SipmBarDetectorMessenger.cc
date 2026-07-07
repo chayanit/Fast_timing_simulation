@@ -3,6 +3,8 @@
 
 #include <G4UIcmdWithAnInteger.hh>
 #include <G4UIcmdWithADoubleAndUnit.hh>
+#include <G4UIcmdWithADouble.hh>
+#include <G4UIcmdWithABool.hh>
 #include <G4UIcommand.hh>
 #include <G4UIparameter.hh>
 #include <G4UIdirectory.hh>
@@ -51,6 +53,53 @@ SipmBarDetectorMessenger::SipmBarDetectorMessenger(
   auto* p2 = new G4UIparameter("type", 's', false);
   fPlaneTypeCmd->SetParameter(p2);
   fPlaneTypeCmd->AvailableForStates(G4State_PreInit);
+
+  // ---- Tungsten converter directory --------------------------------------
+  fTungstenEnableCmd = new G4UIcmdWithABool("/sipm/tungsten/enable", this);
+  fTungstenEnableCmd->SetGuidance(
+    "Enable/disable the upstream tungsten converter plate.");
+  fTungstenEnableCmd->SetParameterName("on", true);
+  fTungstenEnableCmd->SetDefaultValue(true);
+  fTungstenEnableCmd->AvailableForStates(G4State_PreInit);
+
+  fTungstenThicknessCmd =
+    new G4UIcmdWithADouble("/sipm/tungsten/thicknessX0", this);
+  fTungstenThicknessCmd->SetGuidance(
+    "Tungsten plate thickness in radiation lengths (X0). "
+    "1 X0 ~ 3.5 mm of W. e.g. 1.0 or 3.0");
+  fTungstenThicknessCmd->SetParameterName("nX0", false);
+  fTungstenThicknessCmd->SetRange("nX0>=0.");
+  fTungstenThicknessCmd->AvailableForStates(G4State_PreInit);
+
+  fTungstenGapCmd =
+    new G4UIcmdWithADoubleAndUnit("/sipm/tungsten/gap", this);
+  fTungstenGapCmd->SetGuidance(
+    "Longitudinal gap between the plate back face and the cell front face.");
+  fTungstenGapCmd->SetParameterName("g", false);
+  fTungstenGapCmd->SetDefaultUnit("mm");
+  fTungstenGapCmd->SetRange("g>=0.");
+  fTungstenGapCmd->AvailableForStates(G4State_PreInit);
+
+  fTungstenMarginCmd =
+    new G4UIcmdWithADoubleAndUnit("/sipm/tungsten/margin", this);
+  fTungstenMarginCmd->SetGuidance(
+    "Transverse margin added beyond the honeycomb extent, per side. "
+    "The plate half-size = honeycombExtent + margin, so it always covers "
+    "the whole cell array (1 cell, 7-cell test beam, or larger).");
+  fTungstenMarginCmd->SetParameterName("m", false);
+  fTungstenMarginCmd->SetDefaultUnit("mm");
+  fTungstenMarginCmd->SetRange("m>=0.");
+  fTungstenMarginCmd->AvailableForStates(G4State_PreInit);
+
+  fTungstenX0Cmd =
+    new G4UIcmdWithADoubleAndUnit("/sipm/tungsten/radiationLength", this);
+  fTungstenX0Cmd->SetGuidance(
+    "Override the tungsten radiation length used to convert X0 -> mm "
+    "(default 3.5 mm).");
+  fTungstenX0Cmd->SetParameterName("x0", false);
+  fTungstenX0Cmd->SetDefaultUnit("mm");
+  fTungstenX0Cmd->SetRange("x0>0.");
+  fTungstenX0Cmd->AvailableForStates(G4State_PreInit);
 }
 
 SipmBarDetectorMessenger::~SipmBarDetectorMessenger()
@@ -60,6 +109,11 @@ SipmBarDetectorMessenger::~SipmBarDetectorMessenger()
   delete fPlaneSpacingCmd;
   delete fHexThicknessCmd;
   delete fPlaneTypeCmd;
+  delete fTungstenEnableCmd;
+  delete fTungstenThicknessCmd;
+  delete fTungstenGapCmd;
+  delete fTungstenMarginCmd;
+  delete fTungstenX0Cmd;
   delete fDirectory;
 }
 
@@ -81,4 +135,16 @@ void SipmBarDetectorMessenger::SetNewValue(G4UIcommand* command,
     is >> idx >> type;
     fDetector->SetPlaneType(idx, type);
   }
+  else if (command == fTungstenEnableCmd)
+    fDetector->SetTungstenEnabled(fTungstenEnableCmd->GetNewBoolValue(value));
+  else if (command == fTungstenThicknessCmd)
+    fDetector->SetTungstenThicknessX0(
+        fTungstenThicknessCmd->GetNewDoubleValue(value));
+  else if (command == fTungstenGapCmd)
+    fDetector->SetTungstenGap(fTungstenGapCmd->GetNewDoubleValue(value));
+  else if (command == fTungstenMarginCmd)
+    fDetector->SetTungstenMargin(fTungstenMarginCmd->GetNewDoubleValue(value));
+  else if (command == fTungstenX0Cmd)
+    fDetector->SetTungstenRadiationLength(
+        fTungstenX0Cmd->GetNewDoubleValue(value));
 }

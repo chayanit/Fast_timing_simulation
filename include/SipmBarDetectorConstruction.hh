@@ -24,6 +24,14 @@ public:
   void SetHexThickness(G4double t);
   void SetPlaneType(G4int planeIdx, const G4String& type);
 
+  // ---- Tungsten converter (upstream absorber) ----------------------------
+  // All are PreInit-only (geometry is rebuilt at /run/initialize).
+  void SetTungstenEnabled(G4bool e)            { fTungstenEnabled = e; }
+  void SetTungstenThicknessX0(G4double t)      { fTungstenThicknessX0 = t; }
+  void SetTungstenGap(G4double g)              { fTungstenGap = g; }
+  void SetTungstenMargin(G4double m)           { fTungstenMargin = m; }
+  void SetTungstenRadiationLength(G4double x)  { fTungstenX0 = x; }
+
   G4double GetScintHalfLengthZ() const { return fHexThickness / 2.; }
   G4double GetScintHalfLengthX() const { return fHoneycombExtent; }
   G4double GetScintHalfLengthY() const { return fHoneycombExtent; }
@@ -33,6 +41,24 @@ public:
   G4int    GetNumRings()         const { return fNumRings; }
   G4int    GetCellsPerPlane()    const { return fCellsPerPlane; }
   G4double GetPlaneSpacing()     const { return fPlaneSpacing; }
+
+  // ---- Tungsten converter accessors --------------------------------------
+  G4bool   GetTungstenEnabled()        const { return fTungstenEnabled; }
+  G4double GetTungstenThicknessX0()    const { return fTungstenThicknessX0; }
+  G4double GetTungstenRadiationLength() const { return fTungstenX0; }
+  // Physical thickness in mm
+  G4double GetTungstenThicknessMM()    const
+    { return fTungstenEnabled ? fTungstenThicknessX0 * fTungstenX0 : 0.; }
+  G4double GetTungstenGap()            const { return fTungstenGap; }
+
+  G4double GetAssemblyFrontZ() const
+    { return GetFirstPlaneZ() - GetScintHalfLengthZ() - fMirrorThickness; }
+
+  // generator starts the beam 1 mm in front of this.
+  G4double GetUpstreamFaceZ() const
+    { return fTungstenEnabled
+           ? GetAssemblyFrontZ() - fTungstenGap - GetTungstenThicknessMM()
+           : GetAssemblyFrontZ(); }
 
   const std::vector<G4ThreeVector>& GetSipmPositions() const
     { return fSipmPositions; }
@@ -52,6 +78,7 @@ private:
   G4LogicalVolume* MakeScintillatorLV(const G4String& name, G4Material* scintMat);
   void ComputeHoneycombOffsets();
   void BuildPlanes();
+  void BuildTungsten();
 
   SipmBarDetectorMessenger* fMessenger = nullptr;
 
@@ -60,6 +87,15 @@ private:
   G4double fPlaneSpacing = 50.0;
   G4double fHexThickness = 10.0;
   std::vector<ScintType> fPlaneTypes;
+
+  G4double fMirrorThickness = 0.1;   // mm (mm == 1 internally)
+
+  // ---- Tungsten converter parameters -------------------------------------
+  G4bool   fTungstenEnabled     = false;
+  G4double fTungstenThicknessX0 = 1.0;    // thickness in radiation lengths
+  G4double fTungstenX0          = 3.5;    // mm per X0 for tungsten (~3.5 mm)
+  G4double fTungstenGap         = 2.0;    // mm, plate back face -> cell front
+  G4double fTungstenMargin      = 10.0;   // mm, transverse margin beyond honeycomb
 
   G4int    fCellsPerPlane   = 7;
   G4int    fTotalSipms      = 168;
@@ -71,13 +107,16 @@ private:
   G4Material* fEJ200    = nullptr;
   G4Material* fEJ204    = nullptr;
   G4Material* fSipmMat  = nullptr;
+  G4Material* fTungstenMat = nullptr;
 
   G4LogicalVolume* fWorldLV       = nullptr;
   G4LogicalVolume* fSipmLV        = nullptr;
   G4LogicalVolume* fScintLV_EJ200 = nullptr;
   G4LogicalVolume* fScintLV_EJ204 = nullptr;
+  G4LogicalVolume* fTungstenLV    = nullptr;
 
   G4VPhysicalVolume* fWorldPV         = nullptr;
+  G4VPhysicalVolume* fTungstenPV      = nullptr;
   // G4VPhysicalVolume* fConePV_EJ200    = nullptr;
   // G4VPhysicalVolume* fConePV_EJ204    = nullptr;
   G4VPhysicalVolume* fMirrorPV_EJ200  = nullptr;

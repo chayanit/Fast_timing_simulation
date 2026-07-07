@@ -26,4 +26,6 @@ class SipmBarPrimaryGeneratorMessenger : public G4UImessenger
   G4UIcmdWithAString*         fScopeCmd;         // single | all
   G4UIcmdWithAnInteger*       fEventsPerCellCmd;
   G4UIcmdWithADoubleAndUnit*  fGridStepCmd;
+  G4UIcmdWithAString*         fSpotShapeCmd;     // full | disk
+  G4UIcmdWithADoubleAndUnit*  fSpotRadiusCmd;    // disk radius (mm)
 };

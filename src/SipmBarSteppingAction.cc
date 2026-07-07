@@ -5,12 +5,14 @@
 #include <G4ProcessManager.hh>
 #include <G4Step.hh>
 #include <G4Track.hh>
+#include <G4VProcess.hh>
 
 G4ThreadLocal
 std::unordered_map<G4int, G4int>* SipmBarSteppingAction::fReflCount = nullptr;
 
-// Per-event count of optical photons PRODUCED on this thread (counted once
-// at each photon's first step). Reset by ResetCounters() each event.
+G4ThreadLocal
+std::unordered_map<G4int, G4int>* SipmBarSteppingAction::fScatterCount = nullptr;
+
 G4ThreadLocal G4int SipmBarSteppingAction::fProducedCount = 0;
 
 namespace {
@@ -32,26 +34,25 @@ G4OpBoundaryProcess* FindBoundaryProcess()
   }
   return nullptr;
 }
-}  // namespace
+}
 
 void SipmBarSteppingAction::UserSteppingAction(const G4Step* step)
 {
   auto* track = step->GetTrack();
 
-  // Only care about optical photons
   if (track->GetDefinition() != G4OpticalPhoton::Definition()) return;
 
-  // Count each optical photon once, at its first step (i.e. at production).
-  // This is the number of optical photons created in the event = in this
-  // grid region. NOTE: includes both Scintillation and Cherenkov photons.
-  // To count scintillation only, gate on the creator process, e.g.:
-  //   const auto* cp = track->GetCreatorProcess();
-  //   if (cp && cp->GetProcessName() == "Scintillation") ++fProducedCount;
   if (track->GetCurrentStepNumber() == 1) {
     ++fProducedCount;
   }
 
-  // Only care about boundary steps for reflection counting
+  if (auto* proc = step->GetPostStepPoint()->GetProcessDefinedStep()) {
+    if (proc->GetProcessName() == "OpRayleigh") {
+      if (!fScatterCount) fScatterCount = new std::unordered_map<G4int, G4int>;
+      (*fScatterCount)[track->GetTrackID()] += 1;
+    }
+  }
+
   auto* postPoint = step->GetPostStepPoint();
   if (postPoint->GetStepStatus() != fGeomBoundary) return;
 
@@ -107,6 +108,13 @@ G4int SipmBarSteppingAction::GetReflectionCount(G4int trackId)
   return (it == fReflCount->end()) ? 0 : it->second;
 }
 
+G4int SipmBarSteppingAction::GetScatterCount(G4int trackId)
+{
+  if (!fScatterCount) return 0;
+  auto it = fScatterCount->find(trackId);
+  return (it == fScatterCount->end()) ? 0 : it->second;
+}
+
 G4int SipmBarSteppingAction::GetProducedCount()
 {
   return fProducedCount;
@@ -114,6 +122,7 @@ G4int SipmBarSteppingAction::GetProducedCount()
 
 void SipmBarSteppingAction::ResetCounters()
 {
-  if (fReflCount) fReflCount->clear();
+  if (fReflCount)    fReflCount->clear();
+  if (fScatterCount) fScatterCount->clear();
   fProducedCount = 0;
 }

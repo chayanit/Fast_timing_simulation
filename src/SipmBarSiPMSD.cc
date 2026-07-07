@@ -31,7 +31,7 @@ G4double InterpPde(G4double wl_nm) {
   return 0.0;
 }
 
-} // namespace
+}
 
 SipmBarSiPMSD::SipmBarSiPMSD(const G4String& name, G4int sipmCount)
   : G4VSensitiveDetector(name),
@@ -71,15 +71,15 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
   const G4double wl_nm     = (energy_eV > 0) ? 1239.84 / energy_eV : 0.;
   const G4double pde       = InterpPde(wl_nm);
 
-  // Kill every optical photon that reaches the SiPM volume; PDE decides
-  // whether we count it.
   track->SetTrackStatus(fStopAndKill);
   if (G4UniformRand() >= pde) return false;
 
   const G4int nReflections = SipmBarSteppingAction::GetReflectionCount(
                                   track->GetTrackID());
+  const G4int nScatters    = SipmBarSteppingAction::GetScatterCount(
+                                  track->GetTrackID());
 
-  // Three per-photon quantities:
+  //   Three per-photon quantities:
   //   globalT = arrival time on the shared event clock (t=0 at muon shot)
   //   localT  = time since this photon was produced (time-of-flight)
   //   pathLen = total track length travelled (production -> SiPM)
@@ -94,7 +94,8 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
   auto* hit = (*fHitsCollection)[copyNo];
   if (!hit) return false;
 
-  hit->AddPhoton(globalT, localT, pathLen, fGain, nReflections, wl_nm, pde);
+  hit->AddPhoton(globalT, localT, pathLen, fGain,
+                 nReflections, nScatters, wl_nm, pde);
   return true;
 }
 

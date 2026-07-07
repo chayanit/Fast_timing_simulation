@@ -1,8 +1,10 @@
 #include "SipmBarRunAction.hh"
+#include "SipmBarProgress.hh"
 
 #include <G4AnalysisManager.hh>
 #include <G4Run.hh>
 #include <G4SystemOfUnits.hh>
+#include <G4Threading.hh>
 
 #include <string>
 #include <vector>
@@ -21,16 +23,13 @@ SipmBarRunAction::SipmBarRunAction(G4int sipmCount)
   analysis->CreateNtupleDColumn("impactX_mm");        // 0
   analysis->CreateNtupleDColumn("impactY_mm");        // 1
   analysis->CreateNtupleDColumn("startZ_mm");         // 2
-  analysis->CreateNtupleIColumn("totalPhotons");      // 3  detected (post-PDE)
+  analysis->CreateNtupleIColumn("totalPhotons");      // 3  
   analysis->CreateNtupleDColumn("totalCharge_pC");    // 4
   analysis->CreateNtupleIColumn("totalDirect");       // 5
   analysis->CreateNtupleIColumn("totalReflected");    // 6
   analysis->CreateNtupleDColumn("meanReflections");   // 7
-  analysis->CreateNtupleIColumn("producedPhotons");   // 8  optical photons CREATED this event (this region)
+  analysis->CreateNtupleIColumn("producedPhotons");   // 8  
 
-  // Per-SiPM scalar columns. Filled POSITIONALLY in SipmBarEventAction via
-  // FillNtuple*Column(col++, ...) starting at col = 9. Declaration order
-  // here MUST match the fill order there. Do not reorder.
   for (G4int i = 0; i < fSipmCount; ++i) {
     auto s = std::to_string(i);
     analysis->CreateNtupleIColumn("sipm" + s + "_photons");
@@ -68,6 +67,19 @@ SipmBarRunAction::SipmBarRunAction(G4int sipmCount)
   }
   for (G4int i = 0; i < fSipmCount; ++i) {
     analysis->CreateNtupleDColumn("sipm" + std::to_string(i) + "_firstReflectedTime_ns");
+  }
+
+  for (G4int i = 0; i < fSipmCount; ++i) {
+    analysis->CreateNtupleDColumn("sipm" + std::to_string(i) + "_meanScatters");
+  }
+  for (G4int i = 0; i < fSipmCount; ++i) {
+    analysis->CreateNtupleIColumn("sipm" + std::to_string(i) + "_maxScatters");
+  }
+  for (G4int i = 0; i < fSipmCount; ++i) {
+    analysis->CreateNtupleIColumn("sipm" + std::to_string(i) + "_directScattered");
+  }
+  for (G4int i = 0; i < fSipmCount; ++i) {
+    analysis->CreateNtupleIColumn("sipm" + std::to_string(i) + "_reflectedScattered");
   }
 
   // ---- All photon arrival times (vector per SiPM) --------------------
@@ -115,14 +127,22 @@ SipmBarRunAction::~SipmBarRunAction()
 {
 }
 
-void SipmBarRunAction::BeginOfRunAction(const G4Run*)
+void SipmBarRunAction::BeginOfRunAction(const G4Run* aRun)
 {
   auto* analysis = G4AnalysisManager::Instance();
   analysis->OpenFile();
+
+  // Master thread sets up the progress bar with the total event count.
+  // (In serial mode IsMasterThread() is also true.)
+  if (G4Threading::IsMasterThread())
+    SipmProgress::Begin(aRun->GetNumberOfEventToBeProcessed());
 }
 
 void SipmBarRunAction::EndOfRunAction(const G4Run*)
 {
+  if (G4Threading::IsMasterThread())
+    SipmProgress::End();
+
   auto* analysis = G4AnalysisManager::Instance();
   analysis->Write();
   analysis->CloseFile();

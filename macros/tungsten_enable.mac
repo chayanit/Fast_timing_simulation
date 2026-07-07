@@ -1,0 +1,14 @@
+# ============================================================
+#  Tungsten converter — reusable snippet (all knobs)
+#  /control/execute this AFTER a geometry config and BEFORE
+#  /run/initialize. Edit values as needed.
+# ============================================================
+
+/sipm/tungsten/enable       true       # true | false  (toggle the plate)
+/sipm/tungsten/thicknessX0  1.0         # thickness in radiation lengths (X0)
+/sipm/tungsten/gap          2 mm        # plate back face -> cell front face
+/sipm/tungsten/margin       10 mm       # transverse margin per side beyond
+                                        #   the honeycomb; plate half-size =
+                                        #   honeycombExtent + margin, so it
+                                        #   auto-covers 1 / 7 / N-cell arrays
+/sipm/tungsten/radiationLength 3.5 mm   # X0->mm conversion (W default 3.5 mm)

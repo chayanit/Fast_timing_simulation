@@ -1,0 +1,36 @@
+# ============================================================
+#  Electron shower run  -  3X0 tungsten converter
+#  Test-beam honeycomb (3 planes x 7 cells), 200 GeV e-
+#  Beam spread over a ~2 cm^2 disk centred on the central cell.
+#
+#  Run with:  ./SipmScint macros/tungsten_3X0_electrons.mac
+#
+#  Note: 3 X0 ~ 10.5 mm of W, close to the single ~1 cm plate
+#  used in the May/June 2026 H4 test beam.
+# ============================================================
+
+# --- Scintillator geometry (PreInit) ---
+/control/execute macros/config_single.mac
+
+# --- Tungsten converter (PreInit) ---
+/sipm/tungsten/enable       true
+/sipm/tungsten/thicknessX0  3.0        # 3 X0  (~10.5 mm of W)
+/sipm/tungsten/gap          2 mm
+/sipm/tungsten/margin       10 mm
+
+/run/initialize
+
+# --- Beam (post-init) ---
+/gun/particle e-
+/gun/energy   200 GeV
+/sipm/gun/mode random
+
+# --- Beam spot: ~2 cm^2 disk centred on the cell ---
+#   spotShape disk + spotRadius 7.9789 mm  ->  pi*(7.9789 mm)^2 = 2.0 cm^2
+#   To use the WHOLE hexagon face instead (~5.85 cm^2), either set
+#   "/sipm/gun/spotShape full" or simply delete these two lines.
+/sipm/gun/spotShape  disk
+/sipm/gun/spotRadius 7.9789 mm
+
+/run/printProgress 100
+/run/beamOn 2000

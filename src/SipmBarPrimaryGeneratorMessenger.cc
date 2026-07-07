@@ -54,6 +54,22 @@ SipmBarPrimaryGeneratorMessenger::SipmBarPrimaryGeneratorMessenger(
   fGridStepCmd->SetParameterName("s", false);
   fGridStepCmd->SetDefaultUnit("mm");
   fGridStepCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
+  fSpotShapeCmd = new G4UIcmdWithAString("/sipm/gun/spotShape", this);
+  fSpotShapeCmd->SetGuidance("Beam-spot shape in random mode: full | disk");
+  fSpotShapeCmd->SetGuidance("  full : uniform over the whole hexagon face (~5.85 cm^2)");
+  fSpotShapeCmd->SetGuidance("  disk : uniform in a disk of /sipm/gun/spotRadius, centred on the cell");
+  fSpotShapeCmd->SetParameterName("shape", false);
+  fSpotShapeCmd->SetCandidates("full disk");
+  fSpotShapeCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
+  fSpotRadiusCmd = new G4UIcmdWithADoubleAndUnit("/sipm/gun/spotRadius", this);
+  fSpotRadiusCmd->SetGuidance("Beam-spot radius for disk shape. "
+                             "r = 8 mm gives ~2 cm^2; r = 7.98 mm is exactly 2 cm^2.");
+  fSpotRadiusCmd->SetParameterName("r", false);
+  fSpotRadiusCmd->SetDefaultUnit("mm");
+  fSpotRadiusCmd->SetRange("r>0.");
+  fSpotRadiusCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
 }
 
 SipmBarPrimaryGeneratorMessenger::~SipmBarPrimaryGeneratorMessenger()
@@ -64,6 +80,8 @@ SipmBarPrimaryGeneratorMessenger::~SipmBarPrimaryGeneratorMessenger()
   delete fScopeCmd;
   delete fEventsPerCellCmd;
   delete fGridStepCmd;
+  delete fSpotShapeCmd;
+  delete fSpotRadiusCmd;
   delete fDirectory;
 }
 
@@ -92,5 +110,12 @@ void SipmBarPrimaryGeneratorMessenger::SetNewValue(G4UIcommand* command,
   }
   else if (command == fGridStepCmd) {
     fAction->SetGridStep(fGridStepCmd->GetNewDoubleValue(value));
+  }
+  else if (command == fSpotShapeCmd) {
+    if (value == "full")      fAction->SetSpotShape(SipmBarPrimaryGeneratorAction::kSpotFull);
+    else if (value == "disk") fAction->SetSpotShape(SipmBarPrimaryGeneratorAction::kSpotDisk);
+  }
+  else if (command == fSpotRadiusCmd) {
+    fAction->SetSpotRadius(fSpotRadiusCmd->GetNewDoubleValue(value));
   }
 }

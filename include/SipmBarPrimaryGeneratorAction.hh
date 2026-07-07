@@ -15,6 +15,7 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
  public:
   enum Mode  { kFixed = 0, kRandom = 1, kGrid = 2 };
   enum Scope { kSingleCell = 0, kAllCells = 1 };
+  enum SpotShape { kSpotFull = 0, kSpotDisk = 1 };
 
   explicit SipmBarPrimaryGeneratorAction(
     SipmBarDetectorConstruction* detector);
@@ -29,6 +30,12 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   // Mode control
   void SetMode(Mode m)            { fMode = m; }
   Mode GetMode() const            { return fMode; }
+
+  // Random-mode beam-spot control
+  void      SetSpotShape(SpotShape s) { fSpotShape = s; }
+  SpotShape GetSpotShape() const      { return fSpotShape; }
+  void      SetSpotRadius(G4double r)  { fSpotRadius = r; }
+  G4double  GetSpotRadius() const      { return fSpotRadius; }
 
   // Grid scan parameters
   void SetEventsPerCell(G4int n)  { fEventsPerCell = n; }
@@ -49,6 +56,10 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
 
   // Mode
   Mode fMode = kFixed;
+
+  // Random-mode beam spot (defaults preserve the original full-face behaviour)
+  SpotShape fSpotShape  = kSpotFull;
+  G4double  fSpotRadius = 8.0;   // mm (mm == 1 internally); used when kSpotDisk
 
   // Grid scan parameters
   Scope    fGridScope      = kSingleCell;

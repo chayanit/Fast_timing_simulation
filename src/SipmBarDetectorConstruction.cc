@@ -23,6 +23,7 @@
 
 #include <cmath>
 #include <string>
+#include <algorithm>
 
 namespace
 {
@@ -63,6 +64,13 @@ SipmBarDetectorConstruction::SipmBarDetectorConstruction()
   fPlaneSpacing = 50.0 * CLHEP::mm;
   fHexThickness = 10.0 * CLHEP::mm;
   fPlaneTypes   = {kEJ200, kEJ200, kEJ204};
+
+  fMirrorThickness     = 0.1  * CLHEP::mm;
+  fTungstenEnabled     = false;
+  fTungstenThicknessX0 = 1.0;              // radiation lengths
+  fTungstenX0          = 3.5  * CLHEP::mm; // W radiation length
+  fTungstenGap         = 2.0  * CLHEP::mm;
+  fTungstenMargin      = 10.0 * CLHEP::mm;
 
   DefineMaterials();
   AssignSurfaceProperties();
@@ -202,6 +210,8 @@ void SipmBarDetectorConstruction::DefineMaterials()
     G4double absLength[kNOpt] = {3.8*CLHEP::m, 3.8*CLHEP::m, 3.8*CLHEP::m,
                                  3.8*CLHEP::m, 3.8*CLHEP::m};
 
+    // Rayleigh scattering length. Setting this finite breaks "perfect
+    // guiding" via TIR and produces realistic attenuation along the bar.
     G4double rayleigh[kNOpt]  = {1.5*CLHEP::m, 1.5*CLHEP::m, 1.5*CLHEP::m,
                                  1.5*CLHEP::m, 1.5*CLHEP::m};
 
@@ -234,6 +244,7 @@ void SipmBarDetectorConstruction::DefineMaterials()
 
     G4double rindex[kNOpt]    = {1.58, 1.58, 1.58, 1.58, 1.58};
 
+    // EJ-204 has shorter bulk attenuation length (~1.6 m)
     G4double absLength[kNOpt] = {1.6*CLHEP::m, 1.6*CLHEP::m, 1.6*CLHEP::m,
                                  1.6*CLHEP::m, 1.6*CLHEP::m};
 
@@ -274,6 +285,15 @@ void SipmBarDetectorConstruction::DefineMaterials()
     mpt->AddProperty("EFFICIENCY", photonEnergies, efficiency, kNOpt, true, true);
     fSipmMat->SetMaterialPropertiesTable(mpt);
   }
+
+  // --------------------------------------------------------------
+  //  Tungsten converter (upstream absorber)
+  // --------------------------------------------------------------
+  // Pure absorber: no optical MPT is attached. Optical photons are only
+  // ever produced inside the scintillator (downstream of the plate), so the
+  // tungsten never needs RINDEX/scintillation properties. EM-shower
+  // secondaries (gamma / e+ / e-) are handled by FTFP_BERT as usual.
+  fTungstenMat = nist->FindOrBuildMaterial("G4_W");
 }
 
 // ----------------------------------------------------------------
@@ -351,8 +371,15 @@ void SipmBarDetectorConstruction::AssignSurfaceProperties()
 // ----------------------------------------------------------------
 void SipmBarDetectorConstruction::BuildWorld()
 {
-  const G4double halfXY = fHoneycombExtent + 5.*CLHEP::cm;
-  const G4double halfZ  = (fNumPlanes * fPlaneSpacing) + 5.*CLHEP::cm;
+  // Transverse: cover the honeycomb, plus the tungsten margin when enabled.
+  const G4double tungstenHalfXY =
+      fTungstenEnabled ? (fHoneycombExtent + fTungstenMargin) : 0.;
+  const G4double halfXY =
+      std::max(fHoneycombExtent, tungstenHalfXY) + 5.*CLHEP::cm;
+
+  const G4double downstream = fNumPlanes * fPlaneSpacing;
+  const G4double upstream   = std::abs(GetUpstreamFaceZ()) + 1.*CLHEP::mm;
+  const G4double halfZ = std::max(downstream, upstream) + 5.*CLHEP::cm;
 
   auto* box  = new G4Box("World", halfXY, halfXY, halfZ);
   fWorldLV   = new G4LogicalVolume(box, fWorldMat, "WorldLogical");
@@ -419,7 +446,7 @@ void SipmBarDetectorConstruction::BuildPlanes()
   fSipmLV->SetVisAttributes(sipmVis);
 
   // ---- shared mirror solid: hex with SiPM strip cutout (top mirror) ----
-  const G4double mirrorThickness = 0.1 * CLHEP::mm;
+  const G4double mirrorThickness = fMirrorThickness;
   const G4double stripHalfX = kSipmSide_x / 2. + 0.1 * CLHEP::mm;
   const G4double stripHalfY = (kSipmsPerCell * kSipmSide_y
                               + (kSipmsPerCell - 1) * kSipmGap) / 2.
@@ -448,14 +475,18 @@ void SipmBarDetectorConstruction::BuildPlanes()
   botMirrorLV->SetVisAttributes(mirrorVis);
 
   // ---- Teflon side wrap: hex tube around scintillator sides ----
-  // A 10 micormeter AIR GAP separates the scintillator from the teflon. The
+  // A 10 micrometer AIR GAP separates the scintillator from the teflon. The
   // inner radius is therefore hexSide + airGap (not hexSide). The gap
   // lets photons undergo total internal reflection at the
   // scintillator->air boundary before they ever reach the reflector.
   //   inner radius = hexSide + airGap
   //   outer radius = hexSide + airGap + wrap
-  const G4double airGap        = 10 * CLHEP::um;   // scintillator <-> teflon
+  const G4double airGap        = 10 * CLHEP::um;   // or 10 * CLHEP::micrometer // scintillator <-> teflon
   const G4double wrapThickness = 0.5 * CLHEP::mm;
+
+  // G4double tzPlanes[] = {-fHexThickness/2., fHexThickness/2.};
+  // G4double trInner[]  = {kHexapothem,                  kHexapothem};
+  // G4double trOuter[]  = {kHexapothem + wrapThickness,  kHexapothem + wrapThickness};
 
   G4double tzPlanes[] = {-fHexThickness/2., fHexThickness/2.};
 
@@ -599,11 +630,58 @@ void SipmBarDetectorConstruction::BuildPlanes()
 }
 
 // ----------------------------------------------------------------
+//  Tungsten converter plate, placed upstream of the first cell plane.
+//
+//  Geometry (z, world frame; beam travels +z):
+//    plate front face : GetUpstreamFaceZ()      (beam meets this first)
+//    plate back face  : assemblyFront - gap
+//    assembly front   : GetAssemblyFrontZ()     (cell bottom mirror)
+//
+//  Transverse size auto-scales with the honeycomb: half-size =
+//  honeycombExtent + margin, so a 1-cell, 7-cell (test beam) or larger
+//  array is always fully covered.
+// ----------------------------------------------------------------
+void SipmBarDetectorConstruction::BuildTungsten()
+{
+  if (!fTungstenEnabled) return;
+
+  const G4double tMM = GetTungstenThicknessMM();
+  if (tMM <= 0.) {
+    G4cout << "  Tungsten:       enabled but thickness = 0 -> not built"
+           << G4endl;
+    return;
+  }
+
+  const G4double halfXY = fHoneycombExtent + fTungstenMargin;
+  auto* box = new G4Box("TungstenPlate", halfXY, halfXY, tMM / 2.);
+  fTungstenLV = new G4LogicalVolume(box, fTungstenMat, "TungstenLV");
+
+  // Center so the back face sits fTungstenGap in front of the cell assembly.
+  const G4double zc = GetAssemblyFrontZ() - fTungstenGap - tMM / 2.;
+  fTungstenPV = new G4PVPlacement(nullptr, G4ThreeVector(0., 0., zc),
+                                   fTungstenLV, "TungstenPlate",
+                                   fWorldLV, false, 0);
+
+  auto* vis = new G4VisAttributes(G4Colour(0.45, 0.45, 0.50, 0.85));
+  vis->SetForceSolid(true);
+  fTungstenLV->SetVisAttributes(vis);
+
+  G4cout << "  Tungsten:       ENABLED  "
+         << fTungstenThicknessX0 << " X0 = " << tMM/CLHEP::mm << " mm"
+         << "  (X0 = " << fTungstenX0/CLHEP::mm << " mm)" << G4endl;
+  G4cout << "                  gap "  << fTungstenGap/CLHEP::mm << " mm"
+         << ",  half-size " << halfXY/CLHEP::mm << " mm"
+         << ",  front face z = " << GetUpstreamFaceZ()/CLHEP::mm << " mm"
+         << G4endl;
+}
+
+// ----------------------------------------------------------------
 G4VPhysicalVolume* SipmBarDetectorConstruction::Construct()
 {
   ComputeHoneycombOffsets();
   BuildWorld();
   BuildPlanes();
+  BuildTungsten();
   return fWorldPV;
 }
 

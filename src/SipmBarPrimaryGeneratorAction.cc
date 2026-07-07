@@ -8,6 +8,7 @@
 #include <G4ParticleGun.hh>
 #include <G4ParticleTable.hh>
 #include <G4SystemOfUnits.hh>
+#include <G4PhysicalConstants.hh>
 #include <G4Threading.hh>
 #include <G4RunManager.hh>
 #include <Randomize.hh>
@@ -16,6 +17,10 @@
 #include <cmath>
 
 namespace {
+// MUST match kHexSide in SipmBarDetectorConstruction.cc. The hexagon's
+// long (vertex-to-vertex) diagonal is 2*kHexSide = 30 mm; flat-to-flat
+// is kHexSide*sqrt(3) = 25.98 mm. If this disagrees with the detector,
+// the gun fires muons outside the scintillator (stuck-track warnings).
 constexpr G4double kHexSide = 15.0 * CLHEP::mm;
 }
 
@@ -34,9 +39,10 @@ SipmBarPrimaryGeneratorAction::SipmBarPrimaryGeneratorAction(
   fParticleGun->SetParticleMomentumDirection(G4ThreeVector(0., 0., 1.));
 
   SetImpactPoint(0., 0.);
-  fStartZ = detector->GetFirstPlaneZ()
-          - detector->GetScintHalfLengthZ()
-          - 1.0 * CLHEP::mm;
+  // Start 1 mm in front of the most-upstream face the beam meets: the
+  // tungsten plate front if the converter is enabled, otherwise the cell
+  // assembly front. GetUpstreamFaceZ() encapsulates that choice.
+  fStartZ = detector->GetUpstreamFaceZ() - 1.0 * CLHEP::mm;
   fParticleGun->SetParticlePosition(G4ThreeVector(0., 0., fStartZ));
 }
 
@@ -69,8 +75,8 @@ bool SipmBarPrimaryGeneratorAction::InsideHex(G4double x, G4double y,
 //                  the exact point count depends on kHexSide and the
 //                  grid step — it is printed in the startup banner)
 //    kAllCells   : scan every hexagon in the honeycomb
-//                  (e.g.,  7 hexes × 23 = 161 grid points for 1-ring
-//                         19 hexes × 23 = 437 for 2-rings)
+//                  (e.g., 7 hexes × 97 = 679 grid points for 1-ring
+//                          19 hexes × 97 = 1843     for 2-rings)
 //
 //  This is a SHARED list — every thread builds the same list, and
 //  thread safety is achieved by using the global event ID to look
@@ -146,9 +152,7 @@ void SipmBarPrimaryGeneratorAction::BuildGridCells()
 // ---------------------------------------------------------------
 void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
 {
-  fStartZ = fDetector->GetFirstPlaneZ()
-          - fDetector->GetScintHalfLengthZ()
-          - 1.0 * CLHEP::mm;
+  fStartZ = fDetector->GetUpstreamFaceZ() - 1.0 * CLHEP::mm;
 
   G4double x = fImpactPoint.x();
   G4double y = fImpactPoint.y();
@@ -162,12 +166,29 @@ void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
     }
 
     case kRandom: {
-      // Sample uniformly inside the central hexagonal cell
+      // Sample uniformly over the beam spot, centred on the central cell.
       const G4double apothem = kHexSide * std::sqrt(3.) / 2.;
-      do {
-        x = (2.*G4UniformRand() - 1.) * kHexSide;
-        y = (2.*G4UniformRand() - 1.) * kHexSide;
-      } while (!InsideHex(x, y, apothem));
+
+      if (fSpotShape == kSpotDisk && fSpotRadius > 0.) {
+        // Uniform-area sampling inside a disk of radius fSpotRadius. The
+        // sqrt() on the radius is what makes the density uniform in AREA
+        // (r = R*sqrt(U)); using r = R*U would pile particles near the
+        // centre. Clipped to the hexagon so a spot larger than the cell
+        // still never fires outside the scintillator.
+        do {
+          const G4double r   = fSpotRadius * std::sqrt(G4UniformRand());
+          const G4double phi = 2.*CLHEP::pi * G4UniformRand();
+          x = r * std::cos(phi);
+          y = r * std::sin(phi);
+        } while (!InsideHex(x, y, apothem));
+      } else {
+        // Full hexagonal cell face (~5.85 cm^2). Original default behaviour.
+        do {
+          x = (2.*G4UniformRand() - 1.) * kHexSide;
+          y = (2.*G4UniformRand() - 1.) * kHexSide;
+        } while (!InsideHex(x, y, apothem));
+      }
+
       fImpactPoint.setX(x);
       fImpactPoint.setY(y);
       fCurrentGridID = -1;  // not on a grid
@@ -183,23 +204,19 @@ void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
 
       // ============================================================
       //  Use the GLOBAL event ID to look up which grid cell to fire.
-      //  This is fully thread-safe because every event ID maps to
-      //  exactly one (gridCell, intraCell) pair, and Geant4 assigns
-      //  unique event IDs to every event regardless of which thread
-      //  processes them.
       //
       //  Mapping: gridCellIdx = (eventID / eventsPerCell) % nCells
       //
-      //  Example with 23 cells × 1000 events/cell = 23000 events:
-      //    eventID    0..999   → cell 0
-      //    eventID  1000..1999  → cell 1
-      //    eventID  2000..2999  → cell 2
+      //  Example with 23 cells × 100 events/cell = 2300 events:
+      //    eventID    0..99   → cell 0
+      //    eventID  100..199  → cell 1
+      //    eventID  200..299  → cell 2
       //    ...
-      //    eventID 22000..22999 → cell 23
+      //    eventID 2200..2299 → cell 22
       //
       //  Threading is irrelevant — each event independently looks up
-      //  its assigned cell. With /run/beamOn 23000 you get exactly
-      //  1000 events at each of the 23 positions.
+      //  its assigned cell. With /run/beamOn 2300 you get exactly
+      //  100 events at each of the 23 positions.
       // ============================================================
       const G4int eventID = event->GetEventID();
       const G4int nCells  = (G4int)fGridCells.size();
