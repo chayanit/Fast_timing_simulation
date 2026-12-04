@@ -1,0 +1,51 @@
+# ============================================================
+#  One 15 mm side EJ-204 tile with the 8-SiPM strip, top/bottom ESR,
+#  10 GeV mu- uniform over the tile face. 10 000 events.
+#  A grid scan (position dependence) is below, commented out.
+#
+#  Run:  ./SipmScint macros/runs/single_cell/batch.mac
+#        hadd batch.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+
+# ---- scintillator (EJ200 or EJ204)
+/sipm/det/planeType 0 EJ204
+
+# ---- optics defaults; override single settings below
+/control/execute macros/physics/physics_reference.mac
+
+# ---- top/bottom reflector. ESR in contact gives a warning (ESR is
+#      modelled in air): use faceGap for a foil laid on the tile.
+#/sipm/det/faceGap          50 um
+/sipm/det/faceReflector    esr          # 3M ESR: R(lambda), 395 nm cut-off
+#/sipm/det/faceReflector    aluminium    # aluminised film: R(angle, lambda)
+#/sipm/det/faceReflectivity 0.98         # only for faceReflector flat/teflon
+
+# ---- SiPM overvoltage (datasheet PDE at 2.7 V; 1.69-3.21 V allowed)
+#/sipm/optics/sipmOvervoltage 3.0
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy 10 GeV
+
+# ---- random mode: uniform over the whole hexagon face
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+
+# ---- or a 2 cm^2 disk
+#/sipm/gun/spotShape  disk
+#/sipm/gun/spotRadius 7.9789 mm
+
+# ---- grid mode: 5 mm grid over the central cell (23 points);
+#      23 points x 1000 events -> /run/beamOn 23000
+# /sipm/gun/mode grid
+# /sipm/gun/scope single
+# /sipm/gun/gridStep 5 mm
+# /sipm/gun/eventsPerCell 1000
+
+# fixed seeds make a run reproducible
+#/random/setSeeds 12345 6789
+
+/run/beamOn 10000

@@ -1,0 +1,42 @@
+# ============================================================
+#  Photon arrival map of a bare EJ-200 tile (no SiPMs, uncut mirror):
+#  where and when photons reach the top face. The gun (default 150 GeV
+#  mu+) fires every point of a 1 mm grid in each event. 200 events.
+#  Input for analysis/pair_scan.py.
+#
+#  Run:  ./SipmScint macros/runs/single_cell/photon_map.mac
+#
+#  /sipm/det, /sipm/map and /sipm/tungsten commands go before
+#  /run/initialize; /sipm/gun commands exist only after it.
+# ============================================================
+
+# ---- geometry: one bare tile
+/sipm/det/numPlanes    1
+/sipm/det/numRings     0          # single hexagon
+/sipm/det/hexThickness 10 mm
+/sipm/det/planeType    0 EJ200
+/sipm/det/sipmEnable   false      # no SiPMs, mirror without slot
+/sipm/tungsten/enable  false
+
+# ---- photon map
+/sipm/map/enable         true
+/sipm/map/binSize        2 mm     # map bin size
+/sipm/map/skinThickness  0.1 mm   # sensitive layer at the +z face
+/sipm/map/timeWindow     1 ns     # after the muon enters the tile
+/sipm/map/countRepeats   false    # count each photon once
+/sipm/map/applyPDE       false    # photons arriving, not detected
+
+/sipm/map/recordPositions  true   # also keep every arrival un-binned
+/sipm/map/positionPrescale 1
+
+/run/initialize
+
+# ---- beam: all grid points in every event
+/sipm/gun/mode            grid
+/sipm/gun/scope           single
+/sipm/gun/gridStep        1 mm
+/sipm/gun/verticesPerEvent 0
+/sipm/gun/eventsPerCell    1
+
+/run/printProgress 10
+/run/beamOn 200

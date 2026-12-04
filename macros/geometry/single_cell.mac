@@ -1,0 +1,11 @@
+# ============================================================
+#  Geometry: one tile (1 plane x 1 cell), 10 mm thick, EJ-204.
+#  Tile size: code default 15 mm side, change with /sipm/det/hexSide.
+#  Execute before /run/initialize.
+# ============================================================
+
+/sipm/det/numPlanes    1
+/sipm/det/numRings     0
+/sipm/det/planeSpacing 50 mm
+/sipm/det/hexThickness 10 mm
+/sipm/det/planeType    0 EJ204

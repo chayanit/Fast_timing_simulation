@@ -1,0 +1,6 @@
+# Geometry overlap check of the single cell.
+#   ./SipmScint macros/tools/check_overlap.mac
+/control/execute macros/geometry/single_cell.mac
+/run/initialize
+
+/geometry/test/run

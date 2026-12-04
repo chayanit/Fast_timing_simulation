@@ -6,12 +6,12 @@
 
 #include <vector>
 
+// All photons detected by one SiPM in one event, split into direct (no
+// reflection) and reflected photons.
 class SipmBarSiPMHit : public G4VHit
 {
 public:
-  // One detected photon: global arrival time, local (flight) time, the total
-  // path length it travelled to reach this SiPM, and the number of bulk
-  // (Rayleigh) scatters it underwent on the way.
+  // One detected photon.
   struct PhotonRec {
     G4double global   = 0.;   // arrival time on the shared event clock
     G4double local    = 0.;   // time since the photon's own production
@@ -28,14 +28,9 @@ public:
   void  SetId(G4int id) { fId = id; }
   G4int GetId() const   { return fId; }
 
-  // Record one detected (post-PDE) photon.
-  //   globalT      = global arrival time (ranking key for "first").
-  //   localT       = local time = time since the photon's own production.
-  //   pathLen      = total track length travelled to reach the SiPM.
-  //   nReflections = # optical-boundary reflections (0 => "direct").
-  //   nScatters    = # bulk (Rayleigh) scatters (orthogonal to reflections).
+  // Adds one detected photon (nReflections == 0 means direct).
   void AddPhoton(G4double globalT, G4double localT, G4double pathLen,
-                 G4double gain, G4int nReflections, G4int nScatters,
+                 G4int nReflections, G4int nScatters,
                  G4double wavelength_nm, G4double pde);
 
   G4double GetMeanWavelength() const
@@ -44,7 +39,6 @@ public:
   { return (fPhotonCount > 0) ? fSumPDE / fPhotonCount : 0.; }
 
   G4int    GetPhotonCount()          const { return fPhotonCount; }
-  G4double GetAccumulatedCharge()    const { return fAccumulatedCharge; }
   G4double GetFirstHitTime()         const { return fFirstHitTime; }
   G4double GetLastHitTime()          const { return fLastHitTime; }
   G4int    GetDirectPhotonCount()    const { return fDirectPhotons; }
@@ -67,8 +61,11 @@ public:
   G4double GetFirstDirectTime()    const { return fFirstDirectLocal; }
   G4double GetFirstReflectedTime() const { return fFirstReflectedLocal; }
 
+  // All arrival times, sorted.
   std::vector<G4double> GetSortedAllTimes() const;
 
+  // Arrival time / flight time / path length of the first N photons to
+  // arrive: all, direct only, reflected only.
   std::vector<G4double> GetFirstNGlobal(G4int N) const;
   std::vector<G4double> GetFirstNLocal (G4int N) const;
   std::vector<G4double> GetFirstNPath  (G4int N) const;
@@ -89,7 +86,6 @@ private:
 
   G4int    fId                = -1;
   G4int    fPhotonCount       = 0;
-  G4double fAccumulatedCharge = 0.;
   G4double fFirstHitTime      = 1e30;
   G4double fLastHitTime       = 0.;
   G4int    fDirectPhotons     = 0;
@@ -102,8 +98,8 @@ private:
 
   G4int    fSumScatters        = 0;
   G4int    fMaxScatters        = 0;
-  G4int    fDirectScattered    = 0;   
-  G4int    fReflectedScattered = 0;  
+  G4int    fDirectScattered    = 0;
+  G4int    fReflectedScattered = 0;
 
   G4double fFirstDirectGlobal    = 1e30;
   G4double fFirstDirectLocal     = 1e30;

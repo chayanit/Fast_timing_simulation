@@ -1,0 +1,27 @@
+# ============================================================
+#  Chilean_team 2 cm tile (settings in Chilean_team_hex20_common.mac).
+#  Flat specular mirror (R 0.80) on ALL faces, each behind a 10 um air gap.
+#  The top mirror has a hole for the SiPM.
+#  10 GeV mu- uniform over the face, 10 000 events.
+#
+#  Run:  ./SipmScint macros/runs/Chilean_team_hex20/Chilean_team_hex20_allmirror.mac
+# ============================================================
+
+/control/execute macros/runs/Chilean_team_hex20/Chilean_team_hex20_common.mac
+# sides: flat specular reflector behind the 10 um air gap
+/sipm/det/sideFinish       sheet
+/sipm/det/sideReflectivity 0.80
+# top/bottom: flat mirror behind a 10 um air gap
+/sipm/det/faceReflector    flat
+/sipm/det/faceReflectivity 0.80
+/sipm/det/faceGap          10 um
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy   10 GeV
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+/random/setSeeds 20261202 1
+/run/printProgress 1000
+/run/beamOn 10000

@@ -1,0 +1,118 @@
+# ============================================================
+#  Scintillator optics and physics: every setting with its default value.
+#  Execute before /run/initialize. Run macros execute this file first and
+#  then override single settings (the last value given wins).
+#
+#  Commented "ALT" lines are measured alternatives to the line above them.
+#  Tags: [DS] datasheet  [MEAS] measured  [ASSUMED] no measurement
+#        [HW] depends on the real hardware
+# ============================================================
+
+# ---------------------------------------------------------------
+# On/off switches
+# ---------------------------------------------------------------
+# Cherenkov light (in the tiles, the SiPM window and the glue)
+/process/optical/processActivation Cerenkov true
+
+# Birks quenching (off: the kB values below are not applied)
+/sipm/optics/birksEnable      true
+
+# Scintillation rise time (off: pure exponential decay)
+/process/optical/scintillation/setFiniteRiseTime true
+
+# Scintillation decay time (off: photons are emitted at the moment of the
+# energy deposit, no rise and no re-emission delay; light transport only)
+/sipm/optics/decayEnable      true
+
+# ---------------------------------------------------------------
+# EJ-200 (= BC-408)
+# ---------------------------------------------------------------
+# Light yield, photons per MeV [DS]. Tune it to the measured MIP peak.
+/sipm/optics/ej200/yield      10000
+
+# Rise / decay time [DS]. riseTime = tau_r of the bi-exponential
+# (exp(-t/td) - exp(-t/tr)) / (td - tr).
+# ALT [MEAS] NIM A 1088 (2026) 171534: riseTime 0.84 ns, decay 1.90 ns.
+/sipm/optics/ej200/riseTime   0.9 ns
+/sipm/optics/ej200/decayTime  2.1 ns
+#/sipm/optics/ej200/riseTime   0.84 ns
+#/sipm/optics/ej200/decayTime  1.90 ns
+
+# Birks kB in mm/MeV [MEAS, PVT]. BC-408 measurements give 0.13-0.155
+# (arXiv:2007.08366); vary 0.12-0.16 as a systematic.
+/sipm/optics/ej200/birks      0.143
+
+# Bulk attenuation length [DS]. Unimportant for a 1 cm tile.
+/sipm/optics/ej200/absLength  380 cm
+
+# ---------------------------------------------------------------
+# EJ-204 (= BC-404)
+# ---------------------------------------------------------------
+# Light yield: 9100 ph/MeV measured on fresh EJ-204 [MEAS]
+# (arXiv:2305.17839); the datasheet value 10400 is commented.
+#/sipm/optics/ej204/yield      10400
+/sipm/optics/ej204/yield      9100
+
+# Rise / decay time [DS].
+# ALT [MEAS] NIM A 1088 (2026) 171534: riseTime 0.56 ns, decay 1.64 ns.
+/sipm/optics/ej204/riseTime   0.7 ns
+/sipm/optics/ej204/decayTime  1.8 ns
+#/sipm/optics/ej204/riseTime   0.56 ns
+#/sipm/optics/ej204/decayTime  1.64 ns
+
+/sipm/optics/ej204/birks      0.143      # as EJ-200
+/sipm/optics/ej204/absLength  160 cm     # [DS]
+
+# ---------------------------------------------------------------
+# Optics of the plastic
+# ---------------------------------------------------------------
+# Measured n(lambda) of BC-408/BC-404 [MEAS] (arXiv:2608.13710).
+# false = constant n = 1.58.
+/sipm/optics/dispersion       true
+
+# Self-absorption and re-emission of the blue tail. Absorption length at
+# 372 nm [MEAS]; edge width [ASSUMED], vary 5-20 nm as a systematic.
+/sipm/optics/selfAbsorption   true
+/sipm/optics/wlsEdgeWidth     10 nm
+# Re-emission probability [ASSUMED] (fluor quantum yields 0.84-0.90).
+/sipm/optics/wlsQuantumYield  0.9
+#/sipm/optics/wlsQuantumYield  0.85      # ALT: typical measured value
+
+# ---------------------------------------------------------------
+# Surfaces, coupling, SiPM
+# ---------------------------------------------------------------
+# Microfacet roughness of tile faces touching air [MEAS] (arXiv:2407.10741):
+# diamond-milled 3.45 deg, well polished 1-2 deg [HW]. 0 deg = perfectly
+# smooth. (The PTFE wrap has its own /sipm/optics/teflonRoughness.)
+/sipm/optics/faceRoughness    1.2 deg
+#/sipm/optics/faceRoughness    0 deg   # perfectly smooth
+
+# Scale factor on the PDE curve (default curve: Hamamatsu S14160-3050HS,
+# see /sipm/optics/pdeModel and pdeFile). Tune with the yield to the
+# measured p.e.
+/sipm/optics/pdeScale         1.0
+
+# Glue refractive index [DS] EJ-500 optical cement 1.57 [HW]
+/sipm/optics/glueIndex        1.57
+# SiPM window refractive index [DS] S14160 silicone 1.57 [HW]
+/sipm/optics/sipmWindowIndex  1.57
+
+# ---------------------------------------------------------------
+# Reflectors [HW]
+# ---------------------------------------------------------------
+# Side wrap reflectance [MEAS]: PTFE tape 0.85 (1 layer) to 0.96 (8 layers);
+# 0.95 = about 4-8 layers.
+/sipm/det/sideReflectivity    0.95
+
+# Top/bottom mirror reflectance. 0.80 is a placeholder (no measurement);
+# 3M ESR in air 0.98-0.99, aluminised PET 0.90-0.94 [MEAS].
+/sipm/det/faceReflectivity    0.80
+
+# Air gap between tile faces and mirrors: 0 = in contact (no total internal
+# reflection at the faces); e.g. 50 um for a foil laid on the tile.
+/sipm/det/faceGap             0 um
+
+# ---------------------------------------------------------------
+# Already set in SipmScint.cc (for reference)
+# ---------------------------------------------------------------
+#/process/optical/wls/setTimeProfile exponential

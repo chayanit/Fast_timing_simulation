@@ -8,6 +8,7 @@ class G4UIcmdWithAnInteger;
 class G4UIcmdWithAString;
 class SipmBarPrimaryGeneratorAction;
 
+// Gun commands /sipm/gun/... (exist only after /run/initialize).
 class SipmBarPrimaryGeneratorMessenger : public G4UImessenger
 {
  public:
@@ -25,6 +26,7 @@ class SipmBarPrimaryGeneratorMessenger : public G4UImessenger
   G4UIcmdWithAString*         fModeCmd;          // fixed | random | grid
   G4UIcmdWithAString*         fScopeCmd;         // single | all
   G4UIcmdWithAnInteger*       fEventsPerCellCmd;
+  G4UIcmdWithAnInteger*       fVerticesPerEventCmd;
   G4UIcmdWithADoubleAndUnit*  fGridStepCmd;
   G4UIcmdWithAString*         fSpotShapeCmd;     // full | disk
   G4UIcmdWithADoubleAndUnit*  fSpotRadiusCmd;    // disk radius (mm)

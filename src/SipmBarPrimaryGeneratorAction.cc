@@ -16,14 +16,6 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-// MUST match kHexSide in SipmBarDetectorConstruction.cc. The hexagon's
-// long (vertex-to-vertex) diagonal is 2*kHexSide = 30 mm; flat-to-flat
-// is kHexSide*sqrt(3) = 25.98 mm. If this disagrees with the detector,
-// the gun fires muons outside the scintillator (stuck-track warnings).
-constexpr G4double kHexSide = 15.0 * CLHEP::mm;
-}
-
 // ---------------------------------------------------------------
 SipmBarPrimaryGeneratorAction::SipmBarPrimaryGeneratorAction(
   SipmBarDetectorConstruction* detector)
@@ -39,9 +31,7 @@ SipmBarPrimaryGeneratorAction::SipmBarPrimaryGeneratorAction(
   fParticleGun->SetParticleMomentumDirection(G4ThreeVector(0., 0., 1.));
 
   SetImpactPoint(0., 0.);
-  // Start 1 mm in front of the most-upstream face the beam meets: the
-  // tungsten plate front if the converter is enabled, otherwise the cell
-  // assembly front. GetUpstreamFaceZ() encapsulates that choice.
+  // Start 1 mm in front of the most upstream face (tungsten or first plane).
   fStartZ = detector->GetUpstreamFaceZ() - 1.0 * CLHEP::mm;
   fParticleGun->SetParticlePosition(G4ThreeVector(0., 0., fStartZ));
 }
@@ -52,6 +42,7 @@ SipmBarPrimaryGeneratorAction::~SipmBarPrimaryGeneratorAction()
   delete fMessenger;
 }
 
+// Sets the fixed-mode impact point, clipped to the honeycomb.
 void SipmBarPrimaryGeneratorAction::SetImpactPoint(G4double x, G4double y)
 {
   const G4double maxX = fDetector->GetScintHalfLengthX() - 0.5 * CLHEP::mm;
@@ -60,6 +51,7 @@ void SipmBarPrimaryGeneratorAction::SetImpactPoint(G4double x, G4double y)
   fImpactPoint.setY(std::clamp(y, -maxY, maxY));
 }
 
+// True if (x, y) lies inside a hexagon of this apothem centred at 0.
 bool SipmBarPrimaryGeneratorAction::InsideHex(G4double x, G4double y,
                                                G4double apothem) const
 {
@@ -68,51 +60,32 @@ bool SipmBarPrimaryGeneratorAction::InsideHex(G4double x, G4double y,
 }
 
 // ---------------------------------------------------------------
-//  Build list of valid grid cell centers inside hexagon(s).
-//
-//  Two scopes (controlled by fGridScope):
-//    kSingleCell : scan only the central hexagon (centered grid;
-//                  the exact point count depends on kHexSide and the
-//                  grid step — it is printed in the startup banner)
-//    kAllCells   : scan every hexagon in the honeycomb
-//                  (e.g., 7 hexes × 97 = 679 grid points for 1-ring
-//                          19 hexes × 97 = 1843     for 2-rings)
-//
-//  This is a SHARED list — every thread builds the same list, and
-//  thread safety is achieved by using the global event ID to look
-//  up which grid point to fire at.
+//  Builds the list of grid points inside the central hexagon (scope
+//  single) or every hexagon (scope all). Every thread builds the same
+//  list; the event ID selects the point to fire at.
 // ---------------------------------------------------------------
 void SipmBarPrimaryGeneratorAction::BuildGridCells()
 {
   fGridCells.clear();
-  const G4double apothem = kHexSide * std::sqrt(3.) / 2.;
+  const G4double hexSide = fDetector->GetHexSide();
+  const G4double apothem = fDetector->GetHexApothem();
 
   // List of hex-center offsets to scan
   std::vector<std::pair<G4double, G4double>> hexCenters;
   if (fGridScope == kSingleCell) {
     hexCenters.push_back({0., 0.});
   } else {
-    // kAllCells: pull cell centers from the detector. This automatically
-    // matches whatever ring count the detector was configured for.
     const auto& offsets = fDetector->GetCellOffsets();
     for (const auto& off : offsets) {
       hexCenters.push_back({off.x(), off.y()});
     }
   }
 
-  // For each hexagon center, walk a grid inside it.
-  //
-  // The grid is CENTERED on the cell (symmetric about x=0 and y=0)
-  // instead of anchored at the bottom/left edge. Anchoring at -apothem
-  // put the bottom row exactly on the hexagon rim (|y| == apothem),
-  // which is a floating-point knife-edge: depending on rounding it was
-  // sometimes kept and sometimes dropped, giving an asymmetric 25-vs-26
-  // point count. Centering steps outward from 0 in whole fGridStep
-  // units, so rows/columns never land on the rim by accident, and a
-  // small tolerance makes the boundary test deterministic.
+  // Grid centred on each cell (symmetric about x = 0 and y = 0); the
+  // tolerance makes points on the rim count deterministically.
   const G4double tol = 1.0e-6 * CLHEP::mm;
   const G4int nyHalf = (G4int)std::floor((apothem  + tol) / fGridStep);
-  const G4int nxHalf = (G4int)std::floor((kHexSide + tol) / fGridStep);
+  const G4int nxHalf = (G4int)std::floor((hexSide  + tol) / fGridStep);
 
   for (const auto& [hx, hy] : hexCenters) {
     for (G4int iy = -nyHalf; iy <= nyHalf; ++iy) {
@@ -141,18 +114,32 @@ void SipmBarPrimaryGeneratorAction::BuildGridCells()
            << (fGridStep/CLHEP::mm)*(fGridStep/CLHEP::mm) << " mm^2" << G4endl;
     G4cout << "  Total grid pts:   " << fGridCells.size() << G4endl;
     G4cout << "  Events per pt:    " << fEventsPerCell << G4endl;
-    G4cout << "  --> use /run/beamOn "
-           << fGridCells.size() * fEventsPerCell << G4endl;
+    G4cout << "  Vertices/event:   "
+           << (fVerticesPerEvent <= 0 ? (G4int)fGridCells.size()
+                                      : fVerticesPerEvent) << G4endl;
+    {
+      const G4int nPer = (fVerticesPerEvent <= 0)
+                       ? (G4int)fGridCells.size()
+                       : std::min<G4int>(fVerticesPerEvent,
+                                         (G4int)fGridCells.size());
+      const G4int nBlocks = (nPer > 0)
+                          ? ((G4int)fGridCells.size() + nPer - 1) / nPer : 1;
+      G4cout << "  --> use /run/beamOn " << nBlocks * fEventsPerCell
+             << G4endl;
+    }
     G4cout << "================================\n" << G4endl;
   }
 }
 
 // ---------------------------------------------------------------
-//  Generate primaries — dispatch on mode
+//  Fires the primaries of one event: fixed point, random over the beam
+//  spot, or grid points.
 // ---------------------------------------------------------------
 void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
 {
   fStartZ = fDetector->GetUpstreamFaceZ() - 1.0 * CLHEP::mm;
+
+  fVertexPoints.clear();
 
   G4double x = fImpactPoint.x();
   G4double y = fImpactPoint.y();
@@ -160,37 +147,39 @@ void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
   switch (fMode) {
 
     case kFixed: {
-      // Use whatever was set via /sipm/gun/impactX, /sipm/gun/impactY
-      // (already in fImpactPoint — nothing to do)
+      // /sipm/gun/impactX, impactY
+      fVertexPoints.push_back({x, y});
       break;
     }
 
     case kRandom: {
-      // Sample uniformly over the beam spot, centred on the central cell.
-      const G4double apothem = kHexSide * std::sqrt(3.) / 2.;
+      // Uniform over the beam spot of the central cell; verticesPerEvent
+      // independent samples per event.
+      const G4double hexSide = fDetector->GetHexSide();
+      const G4double apothem = fDetector->GetHexApothem();
+      const G4int nSamples = std::max(1, fVerticesPerEvent);
 
-      if (fSpotShape == kSpotDisk && fSpotRadius > 0.) {
-        // Uniform-area sampling inside a disk of radius fSpotRadius. The
-        // sqrt() on the radius is what makes the density uniform in AREA
-        // (r = R*sqrt(U)); using r = R*U would pile particles near the
-        // centre. Clipped to the hexagon so a spot larger than the cell
-        // still never fires outside the scintillator.
-        do {
-          const G4double r   = fSpotRadius * std::sqrt(G4UniformRand());
-          const G4double phi = 2.*CLHEP::pi * G4UniformRand();
-          x = r * std::cos(phi);
-          y = r * std::sin(phi);
-        } while (!InsideHex(x, y, apothem));
-      } else {
-        // Full hexagonal cell face (~5.85 cm^2). Original default behaviour.
-        do {
-          x = (2.*G4UniformRand() - 1.) * kHexSide;
-          y = (2.*G4UniformRand() - 1.) * kHexSide;
-        } while (!InsideHex(x, y, apothem));
+      for (G4int k = 0; k < nSamples; ++k) {
+        if (fSpotShape == kSpotDisk && fSpotRadius > 0.) {
+          // Uniform in the disk area (r = R*sqrt(U)), clipped to the hexagon.
+          do {
+            const G4double r   = fSpotRadius * std::sqrt(G4UniformRand());
+            const G4double phi = 2.*CLHEP::pi * G4UniformRand();
+            x = r * std::cos(phi);
+            y = r * std::sin(phi);
+          } while (!InsideHex(x, y, apothem));
+        } else {
+          // Whole hexagon face.
+          do {
+            x = (2.*G4UniformRand() - 1.) * hexSide;
+            y = (2.*G4UniformRand() - 1.) * hexSide;
+          } while (!InsideHex(x, y, apothem));
+        }
+        fVertexPoints.push_back({x, y});
       }
 
-      fImpactPoint.setX(x);
-      fImpactPoint.setY(y);
+      fImpactPoint.setX(fVertexPoints.front().first);
+      fImpactPoint.setY(fVertexPoints.front().second);
       fCurrentGridID = -1;  // not on a grid
       break;
     }
@@ -202,48 +191,72 @@ void SipmBarPrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
         return;
       }
 
-      // ============================================================
-      //  Use the GLOBAL event ID to look up which grid cell to fire.
-      //
-      //  Mapping: gridCellIdx = (eventID / eventsPerCell) % nCells
-      //
-      //  Example with 23 cells × 100 events/cell = 2300 events:
-      //    eventID    0..99   → cell 0
-      //    eventID  100..199  → cell 1
-      //    eventID  200..299  → cell 2
-      //    ...
-      //    eventID 2200..2299 → cell 22
-      //
-      //  Threading is irrelevant — each event independently looks up
-      //  its assigned cell. With /run/beamOn 2300 you get exactly
-      //  100 events at each of the 23 positions.
-      // ============================================================
       const G4int eventID = event->GetEventID();
       const G4int nCells  = (G4int)fGridCells.size();
-      const G4int gridIdx = (eventID / fEventsPerCell) % nCells;
 
-      // Detect transition to a new cell (only print on the first
-      // event ID of each cell — thread 0 only, to avoid spam)
-      const G4bool firstInCell = (eventID % fEventsPerCell == 0);
-      if (firstInCell && G4Threading::G4GetThreadId() <= 0) {
-        const auto& c = fGridCells[gridIdx];
-        G4cout << ">>> Grid cell " << gridIdx
-               << "/" << nCells - 1
-               << "  pos=(" << c.first / CLHEP::mm
-               << ", " << c.second / CLHEP::mm << ") mm" << G4endl;
+      // Points in this event: all (<= 0) or a consecutive block of N.
+      const G4int nPerEvent =
+        (fVerticesPerEvent <= 0) ? nCells
+                                 : std::min(fVerticesPerEvent, nCells);
+
+      G4int startIdx = 0;
+      if (nPerEvent >= nCells) {
+        startIdx = 0;
+      } else if (nPerEvent == 1) {
+        // One point per event: eventsPerCell events per point in turn.
+        startIdx = (eventID / fEventsPerCell) % nCells;
+      } else {
+        // N points per event: the block moves on by N every
+        // eventsPerCell events.
+        const G4int block = (eventID / fEventsPerCell);
+        startIdx = (block * nPerEvent) % nCells;
       }
 
-      fCurrentGridID = gridIdx;
-      const auto& c = fGridCells[gridIdx];
-      x = c.first;
-      y = c.second;
-      fImpactPoint.setX(x);
-      fImpactPoint.setY(y);
+      for (G4int k = 0; k < nPerEvent; ++k) {
+        const auto& c = fGridCells[(startIdx + k) % nCells];
+        fVertexPoints.push_back({c.first, c.second});
+      }
+
+      // Print only on the first event ID of each block, thread 0 only.
+      const G4bool firstInBlock = (eventID % fEventsPerCell == 0);
+      if (firstInBlock && G4Threading::G4GetThreadId() <= 0) {
+        if (nPerEvent == 1) {
+          const auto& c = fGridCells[startIdx];
+          G4cout << ">>> Grid cell " << startIdx
+                 << "/" << nCells - 1
+                 << "  pos=(" << c.first / CLHEP::mm
+                 << ", " << c.second / CLHEP::mm << ") mm" << G4endl;
+        } else {
+          G4cout << ">>> Grid block " << startIdx
+                 << ".." << (startIdx + nPerEvent - 1) % nCells
+                 << "  (" << nPerEvent << " simultaneous vertices of "
+                 << nCells << ")" << G4endl;
+        }
+      }
+
+      fCurrentGridID = startIdx;
+      fImpactPoint.setX(fVertexPoints.front().first);
+      fImpactPoint.setY(fVertexPoints.front().second);
       break;
     }
   }
 
-  fParticleGun->SetParticlePosition(G4ThreeVector(x, y, fStartZ));
+  // Warn once if many simultaneous vertices make the event very large
+  // (~20 000 optical photons per muon).
+  if (!fWarnedVertexCount && fVertexPoints.size() > 50 &&
+      G4Threading::G4GetThreadId() <= 0) {
+    fWarnedVertexCount = true;
+    G4cerr << "\nWARNING: " << fVertexPoints.size()
+           << " simultaneous vertices per event (~"
+           << fVertexPoints.size() * 20000
+           << " optical photons/event).\n"
+           << "         Lower /sipm/gun/verticesPerEvent or coarsen "
+              "/sipm/gun/gridStep if this run does not finish.\n" << G4endl;
+  }
+
   fParticleGun->SetParticleMomentumDirection(G4ThreeVector(0., 0., 1.));
-  fParticleGun->GeneratePrimaryVertex(event);
+  for (const auto& [vx, vy] : fVertexPoints) {
+    fParticleGun->SetParticlePosition(G4ThreeVector(vx, vy, fStartZ));
+    fParticleGun->GeneratePrimaryVertex(event);
+  }
 }

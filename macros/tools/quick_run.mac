@@ -1,0 +1,7 @@
+# Quick test: 100 events with the geometry already loaded.
+# Interactive session:   /control/execute macros/tools/quick_run.mac
+/run/initialize
+/sipm/gun/impactX 0 mm
+/sipm/gun/impactY 0 mm
+/run/printProgress 100
+/run/beamOn 100

@@ -1,8 +1,8 @@
 # ============================================================
-#  Full SND@HL-LHC timing plane approximation
-#  4 planes × 271 cells (9 rings ≈ 304 cells)
-#  All EJ-204 for best timing
-#  WARNING: Very slow with optical photons!
+#  Geometry: approximation of the full SND@HL-LHC timing layer,
+#  4 planes x 271 cells (9 rings), 10 mm thick EJ-204 tiles.
+#  Very slow with optical photons.
+#  Execute before /run/initialize.
 # ============================================================
 
 /sipm/det/numPlanes    4

@@ -22,7 +22,6 @@ SipmBarSiPMHit::SipmBarSiPMHit(G4int id)
 void SipmBarSiPMHit::Reset()
 {
   fPhotonCount        = 0;
-  fAccumulatedCharge  = 0.;
   fFirstHitTime       = 1e30;
   fLastHitTime        = 0.;
   fDirectPhotons      = 0;
@@ -44,12 +43,11 @@ void SipmBarSiPMHit::Reset()
 }
 
 void SipmBarSiPMHit::AddPhoton(G4double globalT, G4double localT,
-                               G4double pathLen, G4double gain,
+                               G4double pathLen,
                                G4int nReflections, G4int nScatters,
                                G4double wavelength_nm, G4double pde)
 {
   ++fPhotonCount;
-  fAccumulatedCharge += gain * CLHEP::eplus;
 
   fFirstHitTime   = std::min(fFirstHitTime, globalT);
   fLastHitTime    = std::max(fLastHitTime,  globalT);
@@ -66,8 +64,7 @@ void SipmBarSiPMHit::AddPhoton(G4double globalT, G4double localT,
   if (nReflections == 0) {
     ++fDirectPhotons;
     if (nScatters > 0) ++fDirectScattered;
-    // Pick the first DIRECT photon to ARRIVE (smallest global time), and
-    // record ITS local (flight) time.
+    // First direct photon to arrive, and its flight time.
     if (globalT < fFirstDirectGlobal) {
       fFirstDirectGlobal = globalT;
       fFirstDirectLocal  = localT;
@@ -76,7 +73,7 @@ void SipmBarSiPMHit::AddPhoton(G4double globalT, G4double localT,
   } else {
     ++fReflectedPhotons;
     if (nScatters > 0) ++fReflectedScattered;
-    // Same for the first REFLECTED photon to arrive.
+    // First reflected photon to arrive.
     if (globalT < fFirstReflectedGlobal) {
       fFirstReflectedGlobal = globalT;
       fFirstReflectedLocal  = localT;
@@ -89,6 +86,7 @@ namespace {
 
 enum class Field { Global, Local, Path };
 
+// Photons sorted by arrival time.
 std::vector<SipmBarSiPMHit::PhotonRec>
 SortedByArrival(std::vector<SipmBarSiPMHit::PhotonRec> v)
 {
@@ -99,7 +97,7 @@ SortedByArrival(std::vector<SipmBarSiPMHit::PhotonRec> v)
   return v;
 }
 
-// First N photons by ARRIVAL (global);
+// Field of the first N photons by arrival.
 std::vector<G4double>
 FirstNField(std::vector<SipmBarSiPMHit::PhotonRec> pool, G4int N, Field f)
 {
@@ -116,7 +114,7 @@ FirstNField(std::vector<SipmBarSiPMHit::PhotonRec> pool, G4int N, Field f)
   return out;
 }
 
-} 
+}
 
 std::vector<SipmBarSiPMHit::PhotonRec> SipmBarSiPMHit::MergedTR() const
 {

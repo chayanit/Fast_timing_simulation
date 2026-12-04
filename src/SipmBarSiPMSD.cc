@@ -1,48 +1,45 @@
 #include "SipmBarSiPMSD.hh"
 #include "SipmBarSteppingAction.hh"
+#include "SipmPde.hh"
 
 #include <G4HCofThisEvent.hh>
 #include <G4OpticalPhoton.hh>
 #include <G4SDManager.hh>
 #include <G4Step.hh>
 #include <G4Track.hh>
+#include <G4VTouchable.hh>
+#include <G4NavigationHistory.hh>
+#include <G4ThreeVector.hh>
+#include <G4SystemOfUnits.hh>
 
 #include <Randomize.hh>
 
-namespace {
+#include <algorithm>
+#include <cmath>
 
-struct PdePoint { G4double wl_nm; G4double pde; };
-
-G4double InterpPde(G4double wl_nm) {
-  static const PdePoint kTable[] = {
-    {300, 0.00}, {350, 0.05}, {380, 0.15}, {400, 0.30},
-    {420, 0.40}, {450, 0.38}, {500, 0.25}, {550, 0.12},
-    {600, 0.05}, {650, 0.02}, {700, 0.00}
-  };
-  const auto n = sizeof(kTable)/sizeof(kTable[0]);
-  if (wl_nm <= kTable[0].wl_nm)   return kTable[0].pde;
-  if (wl_nm >= kTable[n-1].wl_nm) return kTable[n-1].pde;
-  for (size_t i = 0; i+1 < n; ++i) {
-    if (wl_nm >= kTable[i].wl_nm && wl_nm <= kTable[i+1].wl_nm) {
-      G4double t = (wl_nm - kTable[i].wl_nm) / (kTable[i+1].wl_nm - kTable[i].wl_nm);
-      return kTable[i].pde + t*(kTable[i+1].pde - kTable[i].pde);
-    }
-  }
-  return 0.0;
+G4double SipmBarSiPMSD::PDE(G4double wavelength_nm)
+{
+  return SipmPde::Value(wavelength_nm);
 }
 
-}
-
-SipmBarSiPMSD::SipmBarSiPMSD(const G4String& name, G4int sipmCount)
+SipmBarSiPMSD::SipmBarSiPMSD(const G4String& name, G4int sipmCount,
+                             G4bool bottomFaceOnly, G4double halfZ,
+                             G4double activeHalfX, G4double activeHalfY,
+                             G4double pdeScale)
   : G4VSensitiveDetector(name),
     fSipmCount(sipmCount),
     fHitsCollection(nullptr),
     fHitsCollectionId(-1),
-    fGain(1.e6)
+    fBottomFaceOnly(bottomFaceOnly),
+    fHalfZ(halfZ),
+    fActiveHalfX(activeHalfX),
+    fActiveHalfY(activeHalfY),
+    fPdeScale(pdeScale)
 {
   collectionName.insert("SipmHits");
 }
 
+// One hit per SiPM, created at the start of every event.
 void SipmBarSiPMSD::Initialize(G4HCofThisEvent* hce)
 {
   fHitsCollection =
@@ -61,6 +58,8 @@ void SipmBarSiPMSD::Initialize(G4HCofThisEvent* hce)
   }
 }
 
+// Optical photon entering a SiPM: kill it, apply face/area cuts and the
+// PDE, and add it to the hit of that SiPM.
 G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 {
   auto* track = step->GetTrack();
@@ -69,9 +68,23 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 
   const G4double energy_eV = track->GetKineticEnergy() / CLHEP::eV;
   const G4double wl_nm     = (energy_eV > 0) ? 1239.84 / energy_eV : 0.;
-  const G4double pde       = InterpPde(wl_nm);
+  const G4double pde       = std::min(1., fPdeScale * PDE(wl_nm));
 
   track->SetTrackStatus(fStopAndKill);
+
+  // Entry point in the SiPM frame: bottom face is z = -fHalfZ.
+  if (fBottomFaceOnly) {
+    const auto* pre = step->GetPreStepPoint();
+    const auto& touch = pre->GetTouchableHandle();
+    const G4ThreeVector local =
+        touch->GetHistory()->GetTopTransform().TransformPoint(pre->GetPosition());
+    if (local.z() > -fHalfZ + 1.e-4 * CLHEP::mm) return false;
+
+    // Outside the active area: dead border.
+    if (fActiveHalfX > 0. && std::abs(local.x()) > fActiveHalfX) return false;
+    if (fActiveHalfY > 0. && std::abs(local.y()) > fActiveHalfY) return false;
+  }
+
   if (G4UniformRand() >= pde) return false;
 
   const G4int nReflections = SipmBarSteppingAction::GetReflectionCount(
@@ -79,10 +92,8 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
   const G4int nScatters    = SipmBarSteppingAction::GetScatterCount(
                                   track->GetTrackID());
 
-  //   Three per-photon quantities:
-  //   globalT = arrival time on the shared event clock (t=0 at muon shot)
-  //   localT  = time since this photon was produced (time-of-flight)
-  //   pathLen = total track length travelled (production -> SiPM)
+  // globalT: arrival time (t = 0 at the gun); localT: time since the
+  // photon was produced; pathLen: its track length.
   const G4double globalT  = step->GetPreStepPoint()->GetGlobalTime();
   const G4double localT   = track->GetLocalTime();
   const G4double pathLen  = track->GetTrackLength();
@@ -94,7 +105,7 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
   auto* hit = (*fHitsCollection)[copyNo];
   if (!hit) return false;
 
-  hit->AddPhoton(globalT, localT, pathLen, fGain,
+  hit->AddPhoton(globalT, localT, pathLen,
                  nReflections, nScatters, wl_nm, pde);
   return true;
 }

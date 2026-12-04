@@ -1,0 +1,46 @@
+# ============================================================
+#  OpenGL visualisation. Run AFTER /run/initialize (SipmScint does this
+#  itself in interactive mode). Optical photons are not drawn.
+# ============================================================
+
+/run/verbose 1
+/event/verbose 0
+/tracking/verbose 0
+
+/vis/scene/create
+/vis/open OGL 800x600-0+0
+/vis/drawVolume
+
+/vis/geometry/set/colour ScintEJ200LV 0 0.1 0.7 0.1 0.15
+/vis/geometry/set/colour ScintEJ204LV 0 0.1 0.4 0.8 0.15
+/vis/geometry/set/colour SiPMLV       0 0.8 0.2 0.2 0.7
+/vis/geometry/set/colour TungstenLV   0 0.4 0.4 0.4 0.4
+
+/vis/scene/add/trajectories smooth
+/vis/scene/add/hits
+
+# track colours by charge: negative green, positive blue,
+# neutral (photons) red
+/vis/modeling/trajectories/create/drawByCharge
+/vis/modeling/trajectories/drawByCharge-0/set -1 green
+/vis/modeling/trajectories/drawByCharge-0/set 1 blue
+/vis/modeling/trajectories/drawByCharge-0/set 0 red
+
+# draw only charged leptons (hides the optical photons; to see them too,
+# for one event only: /vis/filtering/trajectories/particleFilter-0/active false)
+/vis/filtering/trajectories/create/particleFilter
+/vis/filtering/trajectories/particleFilter-0/add mu-
+/vis/filtering/trajectories/particleFilter-0/add mu+
+/vis/filtering/trajectories/particleFilter-0/add e-
+/vis/filtering/trajectories/particleFilter-0/add e+
+
+/vis/scene/endOfEventAction accumulate
+/vis/viewer/set/viewpointThetaPhi 60 30
+/vis/viewer/set/targetPoint 0 0 50 mm
+/vis/viewer/set/upVector 0 0 1
+/vis/scene/add/axes 0 0 0 30 mm
+/vis/viewer/set/globalLineWidthScale 1.5
+/vis/viewer/refresh
+
+/sipm/gun/impactX 0 mm
+/sipm/gun/impactY 0 mm

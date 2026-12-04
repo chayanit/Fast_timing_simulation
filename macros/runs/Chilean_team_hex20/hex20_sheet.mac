@@ -1,0 +1,43 @@
+# ============================================================
+#  First version of the Chilean_team comparison: 2 cm (corner to corner) tile,
+#  one 3 x 3 mm SiPM in a pocket at the centre, code-default physics
+#  (Cherenkov on). hex20_paint / _sheet / _teflon differ only in the
+#  side finish.
+#  Sides: specular reflector sheet behind a 10 um air gap.
+#  10 GeV mu- uniform over the face, 10 000 events.
+#
+#  Run:  ./SipmScint macros/runs/Chilean_team_hex20/hex20_sheet.mac
+#        hadd hex20_sheet.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+
+# ---- tile: 10 mm side = 20 mm corner to corner
+/sipm/det/hexSide 10 mm
+
+# ---- one 3 x 3 mm SiPM in a pocket at the centre
+/sipm/socket/enable        true
+/sipm/socket/depth         1.3  mm
+/sipm/socket/sipmThickness 1.35 mm
+/sipm/socket/glueThickness 0.05 mm
+/sipm/socket/sipmSizeX     3.0  mm
+/sipm/socket/sipmSizeY     3.0  mm
+/sipm/socket/activeSizeX   3.0  mm
+/sipm/socket/activeSizeY   3.0  mm
+
+# ---- side reflector
+/sipm/det/sideFinish       sheet
+/sipm/det/sideReflectivity 0.955
+
+# ---- top/bottom: flat specular mirror
+/sipm/det/faceReflectivity 0.80
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy   10 GeV
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+
+/run/printProgress 1000
+/run/beamOn 10000

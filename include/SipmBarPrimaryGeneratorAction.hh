@@ -10,6 +10,8 @@ class G4ParticleGun;
 class SipmBarDetectorConstruction;
 class SipmBarPrimaryGeneratorMessenger;
 
+// Particle gun along +z starting in front of the detector. The impact
+// point is fixed, random over the beam spot, or scanned on a grid.
 class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
 {
  public:
@@ -27,6 +29,11 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   const G4ThreeVector& GetImpactPoint() const { return fImpactPoint; }
   G4double GetStartZ() const { return fStartZ; }
 
+  // All (x, y) fired in the current event (all at t = 0).
+  const std::vector<std::pair<G4double, G4double>>& GetVertexPoints() const
+    { return fVertexPoints; }
+  G4int GetVertexCount() const { return (G4int)fVertexPoints.size(); }
+
   // Mode control
   void SetMode(Mode m)            { fMode = m; }
   Mode GetMode() const            { return fMode; }
@@ -41,6 +48,10 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   void SetEventsPerCell(G4int n)  { fEventsPerCell = n; }
   void SetGridStep(G4double s)    { fGridStep = s; fGridBuilt = false; }
   void SetGridScope(Scope s)      { fGridScope = s; fGridBuilt = false; }
+  // Grid points fired in the same event: 1 (default), N, or 0 = all.
+  void  SetVerticesPerEvent(G4int n) { fVerticesPerEvent = n; }
+  G4int GetVerticesPerEvent() const  { return fVerticesPerEvent; }
+
   G4int GetGridCellID() const     { return fCurrentGridID; }
   G4int GetTotalGridCells() const { return (G4int)fGridCells.size(); }
 
@@ -57,9 +68,9 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   // Mode
   Mode fMode = kFixed;
 
-  // Random-mode beam spot (defaults preserve the original full-face behaviour)
+  // Random-mode beam spot
   SpotShape fSpotShape  = kSpotFull;
-  G4double  fSpotRadius = 8.0;   // mm (mm == 1 internally); used when kSpotDisk
+  G4double  fSpotRadius = 8.0;   // mm, for kSpotDisk
 
   // Grid scan parameters
   Scope    fGridScope      = kSingleCell;
@@ -69,6 +80,9 @@ class SipmBarPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction
   G4int    fCurrentGridIdx  = 0;
   G4int    fCurrentGridID   = -1;
   G4bool   fGridBuilt       = false;
+  G4int    fVerticesPerEvent = 1;
+  G4bool   fWarnedVertexCount = false;
 
   std::vector<std::pair<G4double, G4double>> fGridCells;
+  std::vector<std::pair<G4double, G4double>> fVertexPoints;
 };

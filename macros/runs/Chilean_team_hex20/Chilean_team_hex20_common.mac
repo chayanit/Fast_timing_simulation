@@ -1,0 +1,40 @@
+# ============================================================
+#  Chilean_team prototype: 2 cm (corner to corner) EJ-204 tile, 10 mm thick,
+#  one 3 x 3 mm SiPM in a pocket at the centre. Settings shared by all
+#  Chilean_team_hex20_*.mac; not run on its own.
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+/sipm/det/planeType 0 EJ204
+
+# optics defaults, then the settings of this study (the last value wins)
+/control/execute macros/physics/physics_reference.mac
+
+# ---- physics: Cherenkov and Birks off, rise and decay time on
+/process/optical/processActivation Cerenkov false
+/sipm/optics/birksEnable false
+/process/optical/scintillation/setFiniteRiseTime true
+/sipm/optics/decayEnable true
+
+# ---- surfaces
+# perfectly smooth faces
+/sipm/optics/faceRoughness 0 deg
+# top/bottom: flat specular mirror, R = 0.80, in contact
+/sipm/det/faceReflector    flat
+/sipm/det/faceReflectivity 0.80
+/sipm/det/faceGap          0 um
+# sides: same R for every finish, so only the optics differ
+/sipm/det/sideReflectivity 0.955
+
+# ---- tile: 10 mm side = 20 mm corner to corner
+/sipm/det/hexSide 10 mm
+
+# ---- one 3 x 3 mm SiPM in a pocket at the centre
+/sipm/socket/enable        true
+/sipm/socket/depth         1.3  mm
+/sipm/socket/sipmThickness 1.35 mm
+/sipm/socket/glueThickness 0.05 mm
+/sipm/socket/sipmSizeX     3.0  mm
+/sipm/socket/sipmSizeY     3.0  mm
+/sipm/socket/activeSizeX   3.0  mm
+/sipm/socket/activeSizeY   3.0  mm

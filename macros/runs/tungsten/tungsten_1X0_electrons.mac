@@ -1,0 +1,30 @@
+# ============================================================
+#  Electron showers behind 1 X0 of tungsten (~3.5 mm).
+#  Test-beam honeycomb (3 planes x 7 cells), 200 GeV e- on a 2 cm^2 disk.
+#  2000 events.
+#
+#  Run:  ./SipmScint macros/runs/tungsten/tungsten_1X0_electrons.mac
+#        hadd tungsten_1X0.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/testbeam_2024.mac
+
+# ---- tungsten converter
+/sipm/tungsten/enable       true
+/sipm/tungsten/thicknessX0  1.0        # ~3.5 mm
+/sipm/tungsten/gap          2 mm
+/sipm/tungsten/margin       10 mm
+
+/run/initialize
+
+/gun/particle e-
+/gun/energy   200 GeV
+/sipm/gun/mode random
+
+# ---- beam spot: 2 cm^2 disk on the central cell (pi * 7.9789^2 mm^2);
+#      /sipm/gun/spotShape full for the whole face
+/sipm/gun/spotShape  disk
+/sipm/gun/spotRadius 7.9789 mm
+
+/run/printProgress 100
+/run/beamOn 2000

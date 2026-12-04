@@ -1,0 +1,36 @@
+# ============================================================
+#  Electron showers behind 4.857 X0 of tungsten (~17 mm), with the
+#  scoring plane (charged multiplicity and x-y behind the tungsten).
+#  Single cell, 3 GeV e- on a 2 cm^2 disk. 2000 events.
+#
+#  Run:  ./SipmScint macros/runs/tungsten/tungsten_4_857X0_electrons.mac
+#        hadd tungsten_4_857X0.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+
+# ---- tungsten converter
+/sipm/tungsten/enable       true
+/sipm/tungsten/thicknessX0  4.857      # ~17 mm
+/sipm/tungsten/gap          2 mm
+/sipm/tungsten/margin       10 mm
+
+# ---- scoring plane behind the tungsten
+/sipm/scoring/enable             true
+/sipm/scoring/countMultiplicity  true   # charged tracks per event
+/sipm/scoring/countTransverse    true   # x, y of every crossing
+/sipm/scoring/countNeutrals      false  # also count neutral tracks
+
+/run/initialize
+
+/gun/particle e-
+/gun/energy   3 GeV
+/sipm/gun/mode random
+
+# ---- beam spot: 2 cm^2 disk on the central cell (pi * 7.9789^2 mm^2);
+#      /sipm/gun/spotShape full for the whole face
+/sipm/gun/spotShape  disk
+/sipm/gun/spotRadius 7.9789 mm
+
+/run/printProgress 100
+/run/beamOn 2000

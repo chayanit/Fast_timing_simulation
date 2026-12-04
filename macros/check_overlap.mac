@@ -1,5 +1,0 @@
-# Quick geometry overlap check (single cell)
-/control/execute macros/config_single.mac
-/run/initialize
-
-/geometry/test/run

@@ -49,6 +49,24 @@ SipmBarPrimaryGeneratorMessenger::SipmBarPrimaryGeneratorMessenger(
   fEventsPerCellCmd->SetRange("n>=1");
   fEventsPerCellCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
 
+  fVerticesPerEventCmd =
+    new G4UIcmdWithAnInteger("/sipm/gun/verticesPerEvent", this);
+  fVerticesPerEventCmd->SetGuidance(
+    "How many grid points to fire SIMULTANEOUSLY in one event.");
+  fVerticesPerEventCmd->SetGuidance(
+    "  1 : one point per event, round robin (default, original behaviour)");
+  fVerticesPerEventCmd->SetGuidance(
+    "  N : N distinct points in the same event, all sharing t = 0");
+  fVerticesPerEventCmd->SetGuidance(
+    "  0 : every grid point in the same event");
+  fVerticesPerEventCmd->SetGuidance(
+    "Each 150 GeV muon through a 10 mm tile makes ~20 000 optical photons, "
+    "so a fine grid with 0 is not a runnable configuration - see the "
+    "warning the gun prints above ~50 vertices.");
+  fVerticesPerEventCmd->SetParameterName("n", false);
+  fVerticesPerEventCmd->SetRange("n>=0");
+  fVerticesPerEventCmd->AvailableForStates(G4State_Idle, G4State_PreInit);
+
   fGridStepCmd = new G4UIcmdWithADoubleAndUnit("/sipm/gun/gridStep", this);
   fGridStepCmd->SetGuidance("Grid step size in grid mode.");
   fGridStepCmd->SetParameterName("s", false);
@@ -79,6 +97,7 @@ SipmBarPrimaryGeneratorMessenger::~SipmBarPrimaryGeneratorMessenger()
   delete fModeCmd;
   delete fScopeCmd;
   delete fEventsPerCellCmd;
+  delete fVerticesPerEventCmd;
   delete fGridStepCmd;
   delete fSpotShapeCmd;
   delete fSpotRadiusCmd;
@@ -107,6 +126,9 @@ void SipmBarPrimaryGeneratorMessenger::SetNewValue(G4UIcommand* command,
   }
   else if (command == fEventsPerCellCmd) {
     fAction->SetEventsPerCell(fEventsPerCellCmd->GetNewIntValue(value));
+  }
+  else if (command == fVerticesPerEventCmd) {
+    fAction->SetVerticesPerEvent(fVerticesPerEventCmd->GetNewIntValue(value));
   }
   else if (command == fGridStepCmd) {
     fAction->SetGridStep(fGridStepCmd->GetNewDoubleValue(value));

@@ -1,7 +1,6 @@
 # ============================================================
-#  Thick scintillator study (20 mm tiles)
-#  For comparing timing resolution vs Figure 32
-#  3 planes × 7 cells
+#  Geometry: 3 planes x 7 cells (1 ring) of 20 mm thick EJ-204 tiles.
+#  Execute before /run/initialize.
 # ============================================================
 
 /sipm/det/numPlanes    3

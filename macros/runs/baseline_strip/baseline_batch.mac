@@ -1,0 +1,48 @@
+# ============================================================
+#  15 mm side EJ-204 tile with the 8-SiPM strip on top (no socket),
+#  package 4.2 x 3.0 mm, active area 3.0 x 3.0 mm.
+#    - top/bottom: flat 80 % mirror in contact
+#    - sides: Teflon, R 0.955, behind a 10 um air gap
+#    - Cherenkov off, Birks off, rise and decay time on, smooth faces
+#  10 GeV mu- uniform over the face, 10 000 events.
+#
+#  Run:  ./SipmScint macros/runs/baseline_strip/baseline_batch.mac
+#        hadd baseline_batch.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+/sipm/det/planeType 0 EJ204
+
+# optics defaults, then the settings of this study (the last value wins)
+/control/execute macros/physics/physics_reference.mac
+
+# ---- physics switches
+/process/optical/processActivation Cerenkov false
+/sipm/optics/birksEnable false
+/process/optical/scintillation/setFiniteRiseTime true
+/sipm/optics/decayEnable true
+
+# ---- surfaces
+/sipm/optics/faceRoughness 0 deg
+# top/bottom: flat specular mirror in contact
+/sipm/det/faceReflector    flat
+/sipm/det/faceReflectivity 0.80
+/sipm/det/faceGap          0 um
+# sides: Teflon behind the 10 um air gap
+/sipm/det/sideFinish       teflon
+/sipm/det/sideReflectivity 0.955
+
+# ---- SiPM strip: 3.0 x 3.0 mm active area of each package
+/sipm/socket/enable          false
+/sipm/det/stripActiveSizeX   3.0 mm
+/sipm/det/stripActiveSizeY   3.0 mm
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy   10 GeV
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+/random/setSeeds 20261130 1
+/run/printProgress 1000
+/run/beamOn 10000

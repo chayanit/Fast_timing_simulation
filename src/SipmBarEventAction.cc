@@ -3,6 +3,9 @@
 #include "SipmBarSiPMHit.hh"
 #include "SipmBarSteppingAction.hh"
 #include "SipmBarRunAction.hh"
+#include "SipmBarScoringPlaneHit.hh"
+#include "SipmBarPhotonMapHit.hh"
+#include "SipmBarDetectorConstruction.hh"
 
 #include <G4AnalysisManager.hh>
 #include <G4Event.hh>
@@ -26,32 +29,47 @@ SipmBarEventAction::SipmBarEventAction(
     fSipmHCID(-1)
 {}
 
+// Looks up the hit collections (once) and resets the per-event counters.
 void SipmBarEventAction::BeginOfEventAction(const G4Event*)
 {
+  auto* sdMgrInit = G4SDManager::GetSDMpointer();
+
   if (fSipmHCID == -1) {
-    fSipmHCID = G4SDManager::GetSDMpointer()
-                    ->GetCollectionID("SiPMSD/SipmHits");
+    // Each SD exists only if its part is enabled: probe without warnings.
+    if (sdMgrInit->FindSensitiveDetector("SiPMSD", false)) {
+      fSipmHCID = sdMgrInit->GetCollectionID("SiPMSD/SipmHits");
+    }
+  }
+  if (fMapHCID == -1) {
+    if (sdMgrInit->FindSensitiveDetector("PhotonMapSD", false)) {
+      fMapHCID = sdMgrInit->GetCollectionID("PhotonMapSD/PhotonMapHits");
+    }
+  }
+  if (fScoringHCID == -1) {
+    auto* sdMgr = G4SDManager::GetSDMpointer();
+    if (sdMgr->FindSensitiveDetector("ScoringPlaneSD", false)) {
+      fScoringHCID = sdMgr->GetCollectionID("ScoringPlaneSD/ScoringHits");
+    }
   }
   SipmBarSteppingAction::ResetCounters();
 }
 
+// Fills the ntuple row and the map histograms for this event.
 void SipmBarEventAction::EndOfEventAction(const G4Event* event)
 {
-  // Advance the progress bar once per event
   SipmProgress::Tick();
-
-  if (fSipmHCID < 0) return;
 
   auto* hce = event->GetHCofThisEvent();
   if (!hce) return;
 
-  const auto* hitsCollection =
-    static_cast<SipmBarSiPMHitsCollection*>(hce->GetHC(fSipmHCID));
-  if (!hitsCollection) return;
+  // No SiPM collection when the SiPMs are disabled; the row is still written.
+  const SipmBarSiPMHitsCollection* hitsCollection =
+    (fSipmHCID >= 0)
+      ? static_cast<SipmBarSiPMHitsCollection*>(hce->GetHC(fSipmHCID))
+      : nullptr;
 
   const G4double kNaN = std::numeric_limits<G4double>::quiet_NaN();
   std::vector<G4int>    photonCounts(fSipmCount, 0);
-  std::vector<G4double> charges(fSipmCount, 0.);
   std::vector<G4double> firstTimes(fSipmCount, kNaN);
   std::vector<G4int>    directPhotons(fSipmCount, 0);
   std::vector<G4int>    reflectedPhotons(fSipmCount, 0);
@@ -69,10 +87,8 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
   G4int    totalDirect     = 0;
   G4int    totalReflected  = 0;
   G4int    totalReflSum    = 0;
-  G4double totalCharge     = 0.;
 
-  // Optical photons CREATED this event (= in this grid region), counted by
-  // the stepping action.
+  // Optical photons created this event (counted by the stepping action).
   const G4int producedPhotons = SipmBarSteppingAction::GetProducedCount();
 
   auto* runAction = const_cast<SipmBarRunAction*>(
@@ -103,7 +119,7 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
     for (const auto v : src) dst.push_back(v / unit);
   };
 
-  for (size_t i = 0; i < hitsCollection->GetSize(); ++i) {
+  for (size_t i = 0; hitsCollection && i < hitsCollection->GetSize(); ++i) {
     auto* hit = (*hitsCollection)[i];
     if (!hit) continue;
     const auto id = hit->GetId();
@@ -111,7 +127,6 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
 
     const G4int n        = hit->GetPhotonCount();
     photonCounts[id]     = n;
-    charges[id]          = hit->GetAccumulatedCharge();
     directPhotons[id]    = hit->GetDirectPhotonCount();
     reflectedPhotons[id] = hit->GetReflectedPhotonCount();
     maxReflections[id]   = hit->GetMaxReflections();
@@ -151,7 +166,6 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
     totalDirect    += hit->GetDirectPhotonCount();
     totalReflected += hit->GetReflectedPhotonCount();
     totalReflSum   += hit->GetSumReflections();
-    totalCharge    += charges[id];
   }
 
   auto* analysis = G4AnalysisManager::Instance();
@@ -162,19 +176,18 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
   analysis->FillNtupleDColumn(1, impact.y() / CLHEP::mm);
   analysis->FillNtupleDColumn(2, startZ     / CLHEP::mm);
   analysis->FillNtupleIColumn(3, totalPhotons);
-  analysis->FillNtupleDColumn(4, totalCharge / (1e-12 * CLHEP::coulomb));
-  analysis->FillNtupleIColumn(5, totalDirect);
-  analysis->FillNtupleIColumn(6, totalReflected);
+  analysis->FillNtupleIColumn(4, totalDirect);
+  analysis->FillNtupleIColumn(5, totalReflected);
   const G4double meanRefl = totalPhotons > 0
         ? static_cast<G4double>(totalReflSum) / totalPhotons : 0.;
-  analysis->FillNtupleDColumn(7, meanRefl);
-  analysis->FillNtupleIColumn(8, producedPhotons);
+  analysis->FillNtupleDColumn(6, meanRefl);
+  analysis->FillNtupleIColumn(7, producedPhotons);
+  analysis->FillNtupleIColumn(runAction->GetMapNPrimariesColID(),
+                               fGenerator->GetVertexCount());
 
-  G4int col = 9;
+  G4int col = 8;
   for (G4int i = 0; i < fSipmCount; ++i)
     analysis->FillNtupleIColumn(col++, photonCounts[i]);
-  for (G4int i = 0; i < fSipmCount; ++i)
-    analysis->FillNtupleDColumn(col++, charges[i] / (1e-12 * CLHEP::coulomb));
   for (G4int i = 0; i < fSipmCount; ++i)
     analysis->FillNtupleDColumn(col++, firstTimes[i]);
   for (G4int i = 0; i < fSipmCount; ++i)
@@ -202,6 +215,132 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
     analysis->FillNtupleIColumn(col++, directScattered[i]);
   for (G4int i = 0; i < fSipmCount; ++i)
     analysis->FillNtupleIColumn(col++, reflectedScattered[i]);
+
+  // ---- Scoring plane: charged multiplicity and x-y ----------------------
+  const auto* detector = static_cast<const SipmBarDetectorConstruction*>(
+      G4RunManager::GetRunManager()->GetUserDetectorConstruction());
+
+  auto& scoringX = runAction->ScoringXBuffer();
+  auto& scoringY = runAction->ScoringYBuffer();
+  scoringX.clear();
+  scoringY.clear();
+  G4int chargedMultiplicity = 0;
+
+  if (fScoringHCID >= 0) {
+    const auto* scoringHits = static_cast<SipmBarScoringPlaneHitsCollection*>(
+        hce->GetHC(fScoringHCID));
+    if (scoringHits) {
+      for (size_t i = 0; i < scoringHits->GetSize(); ++i) {
+        const auto* hit = (*scoringHits)[i];
+        if (!hit || hit->GetCharge() == 0.) continue;   // charged only here
+        ++chargedMultiplicity;
+        if (detector->GetScoringCountTransverse()) {
+          scoringX.push_back(hit->GetX() / CLHEP::mm);
+          scoringY.push_back(hit->GetY() / CLHEP::mm);
+        }
+      }
+    }
+  }
+  if (detector->GetScoringCountMultiplicity()) {
+    analysis->FillNtupleIColumn(runAction->GetScoringMultiplicityColID(),
+                                 chargedMultiplicity);
+  }
+
+  // ---- Photon arrival map ------------------------------------------------
+  auto& mapTile   = runAction->MapTileBuffer();
+  auto& mapBin    = runAction->MapBinBuffer();
+  auto& mapBinX   = runAction->MapBinXBuffer();
+  auto& mapBinY   = runAction->MapBinYBuffer();
+  auto& mapAll    = runAction->MapCountAllBuffer();
+  auto& mapWin    = runAction->MapCountWinBuffer();
+  auto& mapDirect = runAction->MapCountDirectBuffer();
+  auto& mapFirst  = runAction->MapFirstDtBuffer();
+  auto& mapMean   = runAction->MapMeanDtBuffer();
+
+  mapTile.clear();  mapBin.clear();   mapBinX.clear();  mapBinY.clear();
+  mapAll.clear();   mapWin.clear();   mapDirect.clear();
+  mapFirst.clear(); mapMean.clear();
+
+  auto& phX = runAction->PhotonXBuffer();
+  auto& phY = runAction->PhotonYBuffer();
+  auto& phT = runAction->PhotonDtBuffer();
+  auto& phOX = runAction->PhotonOriginXBuffer();
+  auto& phOY = runAction->PhotonOriginYBuffer();
+  auto& phTile = runAction->PhotonTileBuffer();
+  auto& phDir = runAction->PhotonDirectBuffer();
+  phX.clear(); phY.clear(); phT.clear();
+  phOX.clear(); phOY.clear(); phTile.clear(); phDir.clear();
+
+  if (detector->GetMapEnabled()) {
+    G4int mapTotalAll = 0, mapTotalWin = 0;
+
+    if (fMapHCID >= 0) {
+      const auto* mapHits = static_cast<SipmBarPhotonMapHitsCollection*>(
+          hce->GetHC(fMapHCID));
+      if (mapHits) {
+        const G4int nBinsX  = detector->GetMapNBinsX();
+        const G4double bin  = detector->GetMapBinSize();
+        const G4double hx   = detector->GetMapHalfSpanX();
+        const G4double hy   = detector->GetMapHalfSpanY();
+
+        for (size_t i = 0; i < mapHits->GetSize(); ++i) {
+          const auto* hit = (*mapHits)[i];
+          if (!hit) continue;
+
+          const G4int tile = hit->GetTileId();
+          mapTotalAll += hit->GetTotalAll();
+          mapTotalWin += hit->GetTotalWindow();
+
+          const G4int h2All = runAction->GetMapH2All(tile);
+          const G4int h2Win = runAction->GetMapH2Window(tile);
+
+          const auto& cAll = hit->CountAll();
+          for (G4int b = 0; b < (G4int)cAll.size(); ++b) {
+            if (cAll[b] == 0) continue;   // sparse: skip untouched bins
+
+            const G4int ix = b % nBinsX;
+            const G4int iy = b / nBinsX;
+
+            mapTile.push_back(tile);
+            mapBin.push_back(b);
+            mapBinX.push_back(ix);
+            mapBinY.push_back(iy);
+            mapAll.push_back(cAll[b]);
+            mapWin.push_back(hit->CountWindow()[b]);
+            mapDirect.push_back(hit->CountDirect()[b]);
+            mapFirst.push_back(hit->FirstDt()[b] / CLHEP::ns);
+            mapMean.push_back(hit->MeanDt(b) / CLHEP::ns);
+
+            // Fill the H2 at the bin centre.
+            const G4double xc = -hx + (ix + 0.5) * bin;
+            const G4double yc = -hy + (iy + 0.5) * bin;
+            if (h2All >= 0)
+              analysis->FillH2(h2All, xc / CLHEP::mm, yc / CLHEP::mm, cAll[b]);
+            if (h2Win >= 0 && hit->CountWindow()[b] > 0)
+              analysis->FillH2(h2Win, xc / CLHEP::mm, yc / CLHEP::mm,
+                                hit->CountWindow()[b]);
+          }
+
+          if (detector->GetMapRecordPositions()) {
+            const auto& px = hit->PhotonX();
+            for (size_t k = 0; k < px.size(); ++k) {
+              phX.push_back(px[k]                / CLHEP::mm);
+              phY.push_back(hit->PhotonY()[k]    / CLHEP::mm);
+              phT.push_back(hit->PhotonDt()[k]   / CLHEP::ns);
+              phOX.push_back(hit->OriginX()[k]   / CLHEP::mm);
+              phOY.push_back(hit->OriginY()[k]   / CLHEP::mm);
+              phTile.push_back(tile);
+              phDir.push_back(hit->PhotonDirect()[k]);
+            }
+          }
+        }
+      }
+    }
+
+    analysis->FillNtupleIColumn(runAction->GetMapTotalAllColID(), mapTotalAll);
+    analysis->FillNtupleIColumn(runAction->GetMapTotalWindowColID(),
+                                 mapTotalWin);
+  }
 
   analysis->AddNtupleRow();
 }

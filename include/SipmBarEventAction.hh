@@ -6,6 +6,8 @@
 class G4Event;
 class SipmBarPrimaryGeneratorAction;
 
+// Collects the SiPM, scoring-plane and photon-map hits of each event and
+// writes one ntuple row.
 class SipmBarEventAction : public G4UserEventAction
 {
  public:
@@ -19,4 +21,6 @@ class SipmBarEventAction : public G4UserEventAction
   SipmBarPrimaryGeneratorAction* fGenerator;
   G4int fSipmCount;
   G4int fSipmHCID;
+  G4int fScoringHCID = -1;
+  G4int fMapHCID     = -1;
 };

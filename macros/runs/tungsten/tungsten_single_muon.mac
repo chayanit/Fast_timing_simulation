@@ -1,13 +1,14 @@
 # ============================================================
-#  Quick single-cell test WITH tungsten plate
-#  1 plane x 1 cell, muons, 3 X0 converter.
-#  Useful for a fast sanity check / visualization of the plate.
+#  Quick check with the tungsten plate: single cell, 3 X0, 150 GeV mu-
+#  uniform over the face. 200 events.
 #
-#  Run with:  ./SipmScint macros/tungsten_single_muon.mac
+#  Run:  ./SipmScint macros/runs/tungsten/tungsten_single_muon.mac
+#        hadd tungsten_muon.root sipm_bar_t*.root
 # ============================================================
 
-/control/execute macros/config_single.mac
+/control/execute macros/geometry/single_cell.mac
 
+# ---- tungsten converter
 /sipm/tungsten/enable       true
 /sipm/tungsten/thicknessX0  3.0
 /sipm/tungsten/gap          2 mm

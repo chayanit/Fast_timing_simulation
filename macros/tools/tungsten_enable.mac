@@ -1,0 +1,15 @@
+# ============================================================
+#  Tungsten converter snippet with every setting. Execute after a
+#  geometry macro and before /run/initialize.
+# ============================================================
+
+# on/off
+/sipm/tungsten/enable       true
+# thickness in radiation lengths
+/sipm/tungsten/thicknessX0  1.0
+# plate back face -> first plane
+/sipm/tungsten/gap          2 mm
+# transverse margin beyond the honeycomb (plate covers any cell count)
+/sipm/tungsten/margin       10 mm
+# radiation length of tungsten
+/sipm/tungsten/radiationLength 3.5 mm

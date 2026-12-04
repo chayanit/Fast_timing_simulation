@@ -1,0 +1,30 @@
+# ============================================================
+#  Electron showers behind 3 X0 of tungsten (~10.5 mm, close to the
+#  ~1 cm plate of the 2026 H4 test beam).
+#  Single cell, 200 GeV e- on a 2 cm^2 disk. 2000 events.
+#
+#  Run:  ./SipmScint macros/runs/tungsten/tungsten_3X0_electrons.mac
+#        hadd tungsten_3X0.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+
+# ---- tungsten converter
+/sipm/tungsten/enable       true
+/sipm/tungsten/thicknessX0  3.0        # ~10.5 mm
+/sipm/tungsten/gap          2 mm
+/sipm/tungsten/margin       10 mm
+
+/run/initialize
+
+/gun/particle e-
+/gun/energy   200 GeV
+/sipm/gun/mode random
+
+# ---- beam spot: 2 cm^2 disk on the central cell (pi * 7.9789^2 mm^2);
+#      /sipm/gun/spotShape full for the whole face
+/sipm/gun/spotShape  disk
+/sipm/gun/spotRadius 7.9789 mm
+
+/run/printProgress 100
+/run/beamOn 2000

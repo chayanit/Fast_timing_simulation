@@ -1,10 +1,8 @@
 # ============================================================
-#  Test beam configuration (October 2024)
-#  3 planes × 7 hexagonal cells (1 ring)
-#  P1, P2 = EJ-200;  P3 = EJ-204
+#  Geometry: October 2024 test beam, 3 planes x 7 cells (1 ring),
+#  10 mm thick tiles. Planes 0, 1 = EJ-200; plane 2 = EJ-204.
+#  Execute before /run/initialize.
 # ============================================================
-
-# These must be set BEFORE /run/initialize
 
 /sipm/det/numPlanes    3
 /sipm/det/numRings     1

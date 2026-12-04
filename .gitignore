@@ -1,8 +1,22 @@
+# build folders
+build*/
 CMakeFiles/
 CMakeCache.txt
 Makefile
 cmake_install.cmake
-build/
-*.root
 *.o
 *.so
+
+# simulation output and study results (large, regenerate with the macros)
+*.root
+results*/
+*.wrl
+*.heprep
+
+# editor / python leftovers
+*.bak
+*~
+__pycache__/
+*.pyc
+.vscode/
+.idea/

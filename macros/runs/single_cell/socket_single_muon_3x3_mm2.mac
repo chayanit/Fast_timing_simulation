@@ -1,0 +1,56 @@
+# ============================================================
+#  One SiPM glued into a pocket at the centre of the tile (instead of
+#  the 8-SiPM strip). 10 mm side EJ-204 tile, 10 mm thick.
+#  SiPM package 4.2 x 3.0 mm, active area 3.0 x 3.0 mm.
+#  10 GeV mu- uniform over the tile face, 250 000 events.
+#
+#  Run:  ./SipmScint macros/runs/single_cell/socket_single_muon_3x3_mm2.mac
+#        hadd socket.root sipm_bar_t*.root
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+
+# ---- scintillator (EJ200 or EJ204)
+/sipm/det/planeType 0 EJ204
+
+# ---- optics defaults; override single settings below
+/control/execute macros/physics/physics_reference.mac
+
+# ---- measured alternatives (NIM A 1088 (2026) 171534, arXiv:2305.17839);
+#      run both and quote the difference as a systematic
+#/sipm/optics/ej200/riseTime   0.84 ns
+#/sipm/optics/ej200/decayTime  1.90 ns
+#/sipm/optics/ej204/riseTime   0.56 ns
+#/sipm/optics/ej204/decayTime  1.64 ns
+#/sipm/optics/ej204/yield      9100
+#/sipm/optics/wlsQuantumYield  0.85
+
+# ---- top/bottom reflector (default: flat 80 % mirror in contact)
+#/sipm/det/faceGap          50 um
+#/sipm/det/faceReflectivity 0.98
+
+# ---- tile size (default 15 mm side); the last command given wins
+/sipm/det/hexSide       10 mm
+#/sipm/det/hexFlatToFlat 30 mm
+
+# ---- socket: pocket depth, SiPM and glue thickness, package and active area
+/sipm/socket/enable        true
+/sipm/socket/depth         1.3  mm
+/sipm/socket/sipmThickness 1.35 mm
+/sipm/socket/glueThickness 0.05 mm
+/sipm/socket/sipmSizeX     4.2  mm
+/sipm/socket/sipmSizeY     3.0  mm
+/sipm/socket/activeSizeX   3.0  mm
+/sipm/socket/activeSizeY   3.0  mm
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy   10 GeV
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+
+# fixed seeds make a run reproducible
+#/random/setSeeds 12345 6789
+
+/run/beamOn 250000

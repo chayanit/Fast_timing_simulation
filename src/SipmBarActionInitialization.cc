@@ -14,7 +14,7 @@ SipmBarActionInitialization::SipmBarActionInitialization(
 
 void SipmBarActionInitialization::BuildForMaster() const
 {
-  SetUserAction(new SipmBarRunAction(fDetector->GetSipmCount()));
+  SetUserAction(new SipmBarRunAction(fDetector));
 }
 
 void SipmBarActionInitialization::Build() const
@@ -22,7 +22,7 @@ void SipmBarActionInitialization::Build() const
   auto* generator = new SipmBarPrimaryGeneratorAction(fDetector);
   SetUserAction(generator);
 
-  auto* runAction = new SipmBarRunAction(fDetector->GetSipmCount());
+  auto* runAction = new SipmBarRunAction(fDetector);
   SetUserAction(runAction);
 
   auto* eventAction = new SipmBarEventAction(generator, fDetector->GetSipmCount());
