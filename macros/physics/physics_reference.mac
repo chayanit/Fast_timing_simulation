@@ -24,6 +24,16 @@
 # energy deposit, no rise and no re-emission delay; light transport only)
 /sipm/optics/decayEnable      true
 
+# Emission-time model [ASSUMED]: biexp = Geant4 rise/decay below;
+# cascade4 = 4-step cascade added at the SiPM (P. Gorbounov, Note 1,
+# 02.12.2026; turn Cherenkov off with it). Times: matrix, transfer 1,
+# transfer 2, emission (EJ-204: 0.70 ns rise, 2.20 ns FWHM).
+/sipm/optics/emissionModel    biexp
+/sipm/optics/cascadeTau       10 339 823 797 ps
+
+# SiPM single-photon time resolution, Gaussian sigma [HW]; 0 = off
+/sipm/optics/sptrSigma        0 ps
+
 # ---------------------------------------------------------------
 # EJ-200 (= BC-408)
 # ---------------------------------------------------------------

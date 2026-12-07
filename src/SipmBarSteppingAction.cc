@@ -14,6 +14,8 @@
 #include <G4VPhysicalVolume.hh>
 #include <G4TouchableHistory.hh>
 #include <G4ParticleDefinition.hh>
+#include <G4AnalysisManager.hh>
+#include <G4SystemOfUnits.hh>
 
 G4ThreadLocal
 std::unordered_map<G4int, G4int>* SipmBarSteppingAction::fReflCount = nullptr;
@@ -105,7 +107,14 @@ void SipmBarSteppingAction::UserSteppingAction(const G4Step* step)
   // Count produced photons; re-emissions (OpWLS) are not new light.
   if (track->GetCurrentStepNumber() == 1) {
     const auto* creator = track->GetCreatorProcess();
-    if (!creator || creator->GetProcessName() != "OpWLS") ++fProducedCount;
+    if (!creator || creator->GetProcessName() != "OpWLS") {
+      ++fProducedCount;
+      static G4ThreadLocal G4int hProduced = -1;
+      auto* analysis = G4AnalysisManager::Instance();
+      if (hProduced < 0) hProduced = analysis->GetH1Id("lambdaProduced");
+      const G4double e_eV = track->GetKineticEnergy() / CLHEP::eV;
+      if (e_eV > 0.) analysis->FillH1(hProduced, 1239.84 / e_eV);
+    }
   }
 
   // A photon absorbed by OpWLS passes its origin on to its re-emissions.

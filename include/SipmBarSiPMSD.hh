@@ -4,6 +4,8 @@
 
 #include <G4VSensitiveDetector.hh>
 
+#include <array>
+
 // SiPM sensitive detector: kills every optical photon entering a SiPM and
 // records it as detected with probability PDE(lambda) x pdeScale.
 class SipmBarSiPMSD : public G4VSensitiveDetector
@@ -22,6 +24,12 @@ class SipmBarSiPMSD : public G4VSensitiveDetector
   G4bool ProcessHits(G4Step* step, G4TouchableHistory* history) override;
   void EndOfEvent(G4HCofThisEvent* hce) override;
 
+  // Delays added to the arrival time of every detected photon:
+  // cascade = sum of four exponentials with means taus (not for Cherenkov
+  // photons), sptrSigma > 0 = Gaussian single-photon time resolution.
+  void SetTiming(G4bool cascade, const std::array<G4double, 4>& taus,
+                 G4double sptrSigma);
+
   // PDE at this wavelength (selected SipmPde curve, without pdeScale).
   static G4double PDE(G4double wavelength_nm);
 
@@ -39,4 +47,7 @@ class SipmBarSiPMSD : public G4VSensitiveDetector
   G4double fActiveHalfX    = 0.;   // <= 0: whole face active
   G4double fActiveHalfY    = 0.;
   G4double fPdeScale       = 1.;
+  G4bool   fCascade        = false;
+  std::array<G4double, 4> fCascadeTau{};
+  G4double fSptrSigma      = 0.;
 };

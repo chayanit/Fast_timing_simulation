@@ -1,0 +1,52 @@
+# ============================================================
+#  Run 2 (Dec 2026): baseline strip with Petr Gorbounov's Note 1 setup.
+#  Same as baseline_batch.mac except, before /run/initialize:
+#    - 4-step emission cascade 10/339/823/797 ps added at the SiPM
+#      (Geant4 scintillation rise/decay set to 0)
+#    - self-absorption (G4OpWLS) off, Cherenkov off (already off)
+#    - Gaussian SPTR, sigma 100 ps
+#  Needs the cascade4_sptr.patch build.
+# ============================================================
+
+/control/execute macros/geometry/single_cell.mac
+/sipm/det/planeType 0 EJ204
+
+# optics defaults, then the settings of this study (the last value wins)
+/control/execute macros/physics/physics_reference.mac
+
+# ---- physics switches
+/process/optical/processActivation Cerenkov false
+/sipm/optics/birksEnable false
+/process/optical/scintillation/setFiniteRiseTime true
+/sipm/optics/decayEnable true
+
+# ---- surfaces
+/sipm/optics/faceRoughness 0 deg
+# top/bottom: flat specular mirror in contact
+/sipm/det/faceReflector    flat
+/sipm/det/faceReflectivity 0.80
+/sipm/det/faceGap          0 um
+# sides: Teflon behind the 10 um air gap
+/sipm/det/sideFinish       teflon
+/sipm/det/sideReflectivity 0.955
+
+# ---- SiPM strip: 3.0 x 3.0 mm active area of each package
+/sipm/socket/enable          false
+/sipm/det/stripActiveSizeX   3.0 mm
+/sipm/det/stripActiveSizeY   3.0 mm
+
+# ---- Run 2: emission timing and SPTR (Petr's Note 1)
+/sipm/optics/selfAbsorption  false
+/sipm/optics/emissionModel   cascade4
+/sipm/optics/cascadeTau      10 339 823 797 ps
+/sipm/optics/sptrSigma       100 ps
+
+/run/initialize
+
+/gun/particle mu-
+/gun/energy   10 GeV
+/sipm/gun/mode      random
+/sipm/gun/spotShape full
+/random/setSeeds 20261130 1
+/run/printProgress 1000
+/run/beamOn 10000

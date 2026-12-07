@@ -136,8 +136,8 @@ void SipmBarEventAction::EndOfEventAction(const G4Event* event)
 
     if (n > 0) {
       firstTimes[id]      = hit->GetFirstHitTime() / CLHEP::ns;
-      meanWavelengths[id] = hit->GetMeanWavelength() / static_cast<G4double>(n);
-      meanPDEs[id]        = hit->GetMeanPDE()        / static_cast<G4double>(n);
+      meanWavelengths[id] = hit->GetMeanWavelength();
+      meanPDEs[id]        = hit->GetMeanPDE();
       meanReflections[id] = hit->GetMeanReflections();
       meanScatters[id]    = hit->GetMeanScatters();
 

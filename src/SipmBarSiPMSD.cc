@@ -11,8 +11,12 @@
 #include <G4NavigationHistory.hh>
 #include <G4ThreeVector.hh>
 #include <G4SystemOfUnits.hh>
+#include <G4VProcess.hh>
+#include <G4OpticalParameters.hh>
+#include <G4Exception.hh>
 
 #include <Randomize.hh>
+#include <G4AnalysisManager.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +41,24 @@ SipmBarSiPMSD::SipmBarSiPMSD(const G4String& name, G4int sipmCount,
     fPdeScale(pdeScale)
 {
   collectionName.insert("SipmHits");
+}
+
+void SipmBarSiPMSD::SetTiming(G4bool cascade,
+                              const std::array<G4double, 4>& taus,
+                              G4double sptrSigma)
+{
+  fCascade    = cascade;
+  fCascadeTau = taus;
+  fSptrSigma  = sptrSigma;
+  // Photons re-emitted by OpWLS after a Cherenkov parent would get the full
+  // scintillation cascade (Note 1, remark 2: they need a 3-step one).
+  if (fCascade &&
+      G4OpticalParameters::Instance()->GetProcessActivation("Cerenkov")) {
+    G4Exception("SipmBarSiPMSD::SetTiming", "Cascade01", JustWarning,
+                "emissionModel cascade4 with Cherenkov on: Cherenkov photons "
+                "get no emission delay, but their OpWLS re-emissions get the "
+                "full scintillation cascade. Turn Cherenkov off for now.");
+  }
 }
 
 // One hit per SiPM, created at the start of every event.
@@ -85,6 +107,14 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     if (fActiveHalfY > 0. && std::abs(local.y()) > fActiveHalfY) return false;
   }
 
+  static G4ThreadLocal G4int hAtSiPM = -1, hDetected = -1;
+  auto* analysis = G4AnalysisManager::Instance();
+  if (hAtSiPM < 0) {
+    hAtSiPM   = analysis->GetH1Id("lambdaAtSiPM");
+    hDetected = analysis->GetH1Id("lambdaDetected");
+  }
+  analysis->FillH1(hAtSiPM, wl_nm);
+
   if (G4UniformRand() >= pde) return false;
 
   const G4int nReflections = SipmBarSteppingAction::GetReflectionCount(
@@ -94,7 +124,17 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 
   // globalT: arrival time (t = 0 at the gun); localT: time since the
   // photon was produced; pathLen: its track length.
-  const G4double globalT  = step->GetPreStepPoint()->GetGlobalTime();
+  G4double globalT = step->GetPreStepPoint()->GetGlobalTime();
+  // Emission cascade: Geant4 emitted this photon with no delay
+  // (emissionModel cascade4), so add it here. Cherenkov light is prompt.
+  if (fCascade) {
+    const auto* creator = track->GetCreatorProcess();
+    if (!creator || creator->GetProcessName() != "Cerenkov") {
+      for (const G4double tau : fCascadeTau)
+        if (tau > 0.) globalT += G4RandExponential::shoot(tau);
+    }
+  }
+  if (fSptrSigma > 0.) globalT += G4RandGauss::shoot(0., fSptrSigma);
   const G4double localT   = track->GetLocalTime();
   const G4double pathLen  = track->GetTrackLength();
   const auto     copyNo   = step->GetPreStepPoint()
@@ -107,6 +147,7 @@ G4bool SipmBarSiPMSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 
   hit->AddPhoton(globalT, localT, pathLen,
                  nReflections, nScatters, wl_nm, pde);
+  analysis->FillH1(hDetected, wl_nm);
   return true;
 }
 

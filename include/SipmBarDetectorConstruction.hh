@@ -1,4 +1,6 @@
 #pragma once
+
+#include <array>
 #include <globals.hh>
 #include <G4LogicalVolume.hh>
 #include <G4SystemOfUnits.hh>
@@ -186,6 +188,18 @@ public:
   // the energy deposit (no rise and no decay time).
   void SetBirksEnabled(G4bool b)      { fBirksEnabled = b; }
   void SetDecayEnabled(G4bool b)      { fDecayEnabled = b; }
+  // Emission-time model. "biexp": Geant4 G4Scintillation rise/decay (the
+  // riseTime/decayTime above). "cascade4": Geant4 emits every scintillation
+  // photon with no delay and the SiPM SD adds the sum of four exponential
+  // delays (P. Gorbounov, Note 1, 02.12.2026). Both need decayEnable true.
+  void SetCascadeEmission(G4bool b)   { fCascadeEmission = b; }
+  void SetCascadeTaus(const std::array<G4double, 4>& t) { fCascadeTau = t; }
+  // Gaussian single-photon time resolution (sigma) added to every detected
+  // photon; 0 = off.
+  void SetSptrSigma(G4double s)       { fSptrSigma = s; }
+  G4bool GetCascadeEmission() const   { return fCascadeEmission; }
+  const std::array<G4double, 4>& GetCascadeTaus() const { return fCascadeTau; }
+  G4double GetSptrSigma() const       { return fSptrSigma; }
 
   G4bool   GetDispersion()       const { return fDispersion; }
   G4bool   GetSelfAbsorption()   const { return fSelfAbsorption; }
@@ -331,6 +345,13 @@ private:
   G4bool   fSelfAbsorption  = true;              // G4OpWLS absorption edge
   G4bool   fBirksEnabled    = true;              // /sipm/optics/birksEnable
   G4bool   fDecayEnabled    = true;              // /sipm/optics/decayEnable
+  G4bool   fCascadeEmission = false;             // /sipm/optics/emissionModel
+  // matrix, transfer 1, transfer 2, emission: EJ-204 best fit of
+  // P. Gorbounov (email 17.11.2026; Note 1 prints 727 ps, but 797 ps gives
+  // the 0.70 ns 10-90% rise and 2.20 ns FWHM; decay ~0.95 ns).
+  std::array<G4double, 4> fCascadeTau{10.*CLHEP::ps, 339.*CLHEP::ps,
+                                      823.*CLHEP::ps, 797.*CLHEP::ps};
+  G4double fSptrSigma       = 0.;                // /sipm/optics/sptrSigma
   G4double fWlsQY           = 0.9;               // re-emission probability
   G4double fWlsEdgeWidth    = 10.*CLHEP::nm;     // ASSUMED edge e-folding
   // Microfacet sigma_alpha of tile faces facing air (arXiv:2407.10741);

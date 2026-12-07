@@ -500,11 +500,19 @@ void SipmBarDetectorConstruction::BuildOpticalProperties()
     mpt->AddConstProperty("RESOLUTIONSCALE",            1.0);
     // Decay off: both time constants 0 (a rise time with zero decay would
     // make Geant4's time sampling loop forever).
-    const G4double decay = fDecayEnabled ? o.decayTime : 0.;
+    // cascade4: Geant4 emits with no delay; the SiPM SD adds the cascade.
+    const G4bool   g4Timing = fDecayEnabled && !fCascadeEmission;
+    const G4double decay = g4Timing ? o.decayTime : 0.;
     const G4double rise  =
-        fDecayEnabled ? G4RiseTime(o.riseTime, o.decayTime) : 0.;
+        g4Timing ? G4RiseTime(o.riseTime, o.decayTime) : 0.;
     mpt->AddConstProperty("SCINTILLATIONTIMECONSTANT1", decay);
     mpt->AddConstProperty("SCINTILLATIONRISETIME1",     rise);
+    // Self-absorption re-emission delay: the fluor decay time, or the last
+    // (emission) step of the cascade, so each re-emission adds one more
+    // emission delay on top of the cascade added at the SiPM.
+    const G4double wlsDelay = !fDecayEnabled   ? 0.
+                            : fCascadeEmission ? fCascadeTau[3]
+                                               : o.decayTime;
     mpt->AddConstProperty("SCINTILLATIONYIELD1",        1.0);
 
     if (fSelfAbsorption) {
@@ -513,7 +521,7 @@ void SipmBarDetectorConstruction::BuildOpticalProperties()
       // = fluor decay time, probability fWlsQY).
       mpt->AddProperty("WLSABSLENGTH", E, wlsAbs);
       mpt->AddProperty("WLSCOMPONENT", E, emis,   true, true);
-      mpt->AddConstProperty("WLSTIMECONSTANT",       decay);
+      mpt->AddConstProperty("WLSTIMECONSTANT",       wlsDelay);
       mpt->AddConstProperty("WLSMEANNUMBERPHOTONS",  fWlsQY);
     }
     mat->SetMaterialPropertiesTable(mpt);
@@ -1288,6 +1296,14 @@ void SipmBarDetectorConstruction::BuildPlanes()
            << G4endl;
     G4cout << "  SiPM PDE:       " << SipmPde::Describe() << ", x pdeScale "
            << fPdeScale << G4endl;
+    G4cout << "  Emission time:  ";
+    if (!fDecayEnabled)        G4cout << "off (decayEnable false)";
+    else if (fCascadeEmission) G4cout << "4-step cascade, tau = "
+        << fCascadeTau[0]/CLHEP::ps << ", " << fCascadeTau[1]/CLHEP::ps << ", "
+        << fCascadeTau[2]/CLHEP::ps << ", " << fCascadeTau[3]/CLHEP::ps
+        << " ps (added at the SiPM)";
+    else                       G4cout << "Geant4 bi-exponential";
+    G4cout << "; SPTR sigma = " << fSptrSigma/CLHEP::ps << " ps" << G4endl;
   }
   G4cout << "  Tile faces:     " << (fFaceSurface
              ? "rough polished, sigma_alpha = "
@@ -1439,6 +1455,8 @@ void SipmBarDetectorConstruction::ConstructSDandField()
                             0.5 * kSipmThickness,
                             0.5 * fStripActiveX, 0.5 * fStripActiveY,
                             fPdeScale);
+    sipmSD->SetTiming(fDecayEnabled && fCascadeEmission, fCascadeTau,
+                      fSptrSigma);
     G4SDManager::GetSDMpointer()->AddNewDetector(sipmSD);
     SetSensitiveDetector("SiPMLV", sipmSD, true);
   }

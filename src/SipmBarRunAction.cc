@@ -159,6 +159,21 @@ SipmBarRunAction::SipmBarRunAction(
 
   analysis->FinishNtuple();
 
+  // ---- Photon wavelength spectra summed over the run, 1 nm bins ---------
+  //   lambdaProduced: every optical photon created (OpWLS re-emissions not
+  //                   counted, as for producedPhotons)
+  //   lambdaAtSiPM:   photons entering a SiPM active area, before the PDE
+  //   lambdaDetected: photons accepted by the PDE (the p.e.)
+  analysis->CreateH1("lambdaProduced",
+      "Produced optical photons; wavelength [nm]; photons / nm",
+      400, 300., 700.);
+  analysis->CreateH1("lambdaAtSiPM",
+      "Photons reaching the SiPM active area; wavelength [nm]; photons / nm",
+      400, 300., 700.);
+  analysis->CreateH1("lambdaDetected",
+      "Detected photons (after PDE); wavelength [nm]; photons / nm",
+      400, 300., 700.);
+
   // ---- Photon maps summed over the run (two H2 per tile) ----------------
   if (fDetector->GetMapEnabled()) {
     const G4int nTiles = fDetector->GetMapTileCount();

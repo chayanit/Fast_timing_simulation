@@ -8,6 +8,11 @@
 #include <G4UIcmdWithADoubleAndUnit.hh>
 #include <G4UIcmdWithAString.hh>
 #include <G4UIdirectory.hh>
+#include <G4UIcommand.hh>
+#include <G4UIparameter.hh>
+
+#include <array>
+#include <sstream>
 
 void SipmBarOpticsMessenger::MakePerScint(PerScint& c, const G4String& tag,
                                           const G4String& label)
@@ -90,6 +95,43 @@ SipmBarOpticsMessenger::SipmBarOpticsMessenger(SipmBarDetectorConstruction* det)
                                "re-emission delay).");
   fDecayEnableCmd->SetParameterName("on", false);
   fDecayEnableCmd->AvailableForStates(G4State_PreInit);
+
+  fEmissionModelCmd =
+      new G4UIcmdWithAString("/sipm/optics/emissionModel", this);
+  fEmissionModelCmd->SetGuidance("Scintillation emission time. biexp: Geant4 "
+                                 "rise/decay (ej20x/riseTime, decayTime). "
+                                 "cascade4: no delay in Geant4; the SiPM adds "
+                                 "the sum of four exponentials (cascadeTau) "
+                                 "to every detected photon except Cherenkov. "
+                                 "Needs decayEnable true.");
+  fEmissionModelCmd->SetParameterName("model", false);
+  fEmissionModelCmd->SetCandidates("biexp cascade4");
+  fEmissionModelCmd->AvailableForStates(G4State_PreInit);
+
+  fCascadeTauCmd = new G4UIcommand("/sipm/optics/cascadeTau", this);
+  fCascadeTauCmd->SetGuidance("Time constants of the 4-step cascade: matrix, "
+                              "transfer 1, transfer 2, emission, then a unit. "
+                              "Default (EJ-204, Gorbounov Note 1): "
+                              "10 339 823 797 ps. 0 skips a step.");
+  for (const char* name : {"tau1", "tau2", "tau3", "tau4"}) {
+    auto* p = new G4UIparameter(name, 'd', false);
+    p->SetParameterRange((G4String(name) + ">=0.").c_str());
+    fCascadeTauCmd->SetParameter(p);
+  }
+  auto* unit = new G4UIparameter("unit", 's', true);
+  unit->SetDefaultValue("ps");
+  unit->SetParameterCandidates("ps ns");
+  fCascadeTauCmd->SetParameter(unit);
+  fCascadeTauCmd->AvailableForStates(G4State_PreInit);
+
+  fSptrSigmaCmd = new G4UIcmdWithADoubleAndUnit("/sipm/optics/sptrSigma", this);
+  fSptrSigmaCmd->SetGuidance("Gaussian single-photon time resolution (sigma, "
+                             "not FWHM) added to every detected photon. "
+                             "0 = off (default).");
+  fSptrSigmaCmd->SetParameterName("sigma", false);
+  fSptrSigmaCmd->SetRange("sigma>=0.");
+  fSptrSigmaCmd->SetDefaultUnit("ps");
+  fSptrSigmaCmd->AvailableForStates(G4State_PreInit);
 
   fWlsQYCmd = new G4UIcmdWithADouble("/sipm/optics/wlsQuantumYield", this);
   fWlsQYCmd->SetGuidance("Mean number of re-emitted photons per absorbed one.");
@@ -239,6 +281,7 @@ SipmBarOpticsMessenger::~SipmBarOpticsMessenger()
   delete fPdeModelCmd; delete fPdeFileCmd; delete fPdeWindowCmd;
   delete fOvervoltageCmd;
   delete fBirksEnableCmd; delete fDecayEnableCmd;
+  delete fEmissionModelCmd; delete fCascadeTauCmd; delete fSptrSigmaCmd;
   delete fDir;
 }
 
@@ -274,6 +317,20 @@ void SipmBarOpticsMessenger::SetNewValue(G4UIcommand* command, G4String value)
     fDetector->SetBirksEnabled(fBirksEnableCmd->GetNewBoolValue(value));
   else if (command == fDecayEnableCmd)
     fDetector->SetDecayEnabled(fDecayEnableCmd->GetNewBoolValue(value));
+  else if (command == fEmissionModelCmd)
+    fDetector->SetCascadeEmission(value == "cascade4");
+  else if (command == fCascadeTauCmd) {
+    std::istringstream is(value);
+    std::array<G4double, 4> t{};
+    G4String unitName;
+    is >> t[0] >> t[1] >> t[2] >> t[3] >> unitName;
+    const G4double u = G4UIcommand::ValueOf(unitName.empty() ? "ps"
+                                                             : unitName);
+    for (auto& x : t) x *= u;
+    fDetector->SetCascadeTaus(t);
+  }
+  else if (command == fSptrSigmaCmd)
+    fDetector->SetSptrSigma(fSptrSigmaCmd->GetNewDoubleValue(value));
   else if (command == fWlsQYCmd)
     fDetector->SetWlsQuantumYield(fWlsQYCmd->GetNewDoubleValue(value));
   else if (command == fWlsEdgeCmd)

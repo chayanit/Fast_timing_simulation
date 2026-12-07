@@ -41,6 +41,9 @@ class SipmBarOpticsMessenger : public G4UImessenger
   G4UIcmdWithABool*            fSelfAbsCmd;
   G4UIcmdWithABool*            fBirksEnableCmd;
   G4UIcmdWithABool*            fDecayEnableCmd;
+  G4UIcmdWithAString*          fEmissionModelCmd;
+  G4UIcommand*                 fCascadeTauCmd;
+  G4UIcmdWithADoubleAndUnit*   fSptrSigmaCmd;
   G4UIcmdWithADouble*          fWlsQYCmd;
   G4UIcmdWithADoubleAndUnit*   fWlsEdgeCmd;
   G4UIcmdWithADoubleAndUnit*   fRoughnessCmd;
